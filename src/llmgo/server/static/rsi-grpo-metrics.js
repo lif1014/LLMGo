@@ -260,7 +260,10 @@
       if (current !== campaign) { campaign = current; selected = ''; epoch++; lastRender = null; }
       const [runs, overview] = await Promise.all([get(new URL('runs',base)),get(new URL('api/rsi/campaigns/'+encodeURIComponent(campaign)+'/overview',document.baseURI))]);
       const entries = new Map();
-      for (const run of runs) if (run.id.startsWith(campaign+'-') && (run.stage || run.trained || run.exported)) entries.set(run.id,{...run});
+      for (const run of runs) {
+        const independent = run.id.startsWith('baseline-l2-score-curriculum-');
+        if (independent || run.id.startsWith(campaign+'-') && (run.stage || run.trained || run.exported)) entries.set(run.id,{...run});
+      }
       for (const job of overview.recent_jobs || []) if (job.role === 'research') {
         const id = campaign+'-'+job.id; entries.set(id,{...entries.get(id),id,job});
       }
@@ -268,7 +271,7 @@
       if (active?.role === 'research') { const id = campaign+'-'+active.id; entries.set(id,{...entries.get(id),id,job:active}); }
       index = entries; const ids = [...entries.keys()].sort().reverse();
       const previous = selected;
-      select.replaceChildren(...ids.map(id => { const row = entries.get(id); return new Option(id + (row.job?.status ? ' · ' + row.job.status : row.stage ? ' · ' + row.stage : ''),id); }));
+      select.replaceChildren(...ids.map(id => { const row = entries.get(id); return new Option(id + (id.startsWith('baseline-l2-score-curriculum-') ? ' · 独立 baseline' : '') + (row.job?.status ? ' · ' + row.job.status : row.stage ? ' · ' + row.stage : ''),id); }));
       selected = ids.includes(previous) ? previous : ids[0] || ''; select.value = selected;
       if (previous !== selected) historyPage = 0;
       const ticket = ++epoch, run = selected;

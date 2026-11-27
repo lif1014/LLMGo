@@ -12,6 +12,7 @@ from verl.utils.dataset.rl_dataset import collate_fn,get_dataset_class
 from llmgo.training.chess_r1_verl import ReplacementDataLoader
 from llmgo._operator_baseline.policy import RoutedLoader
 from llmgo.rsi.contracts import atomic_json,read_json
+from llmgo._operator_baseline.launcher import baseline_overrides
 
 root=Path(sys.argv[1]);root.mkdir(parents=True)
 source=Path(sys.argv[2])
@@ -28,6 +29,15 @@ cfg=OmegaConf.create({'curriculum_state_path':str(state),'cache_dir':str(root/'c
     'shuffle':True,'seed':1,'sampler':None,'dataloader_num_workers':0,
     'custom_cls':{'path':str(source/'src/llmgo/_operator_baseline/native.py'),'name':'BandDataset'}})
 tokenizer=AutoTokenizer.from_pretrained('/user/lyh4170/LLMGo!/assets/models/Qwen3.5-4B',local_files_only=True)
+import verl
+from hydra import compose,initialize_config_dir
+recipe=read_json(source/'configs/grpo/default.json')
+recipe.update(train_file=str(manifest),curriculum_state_path=str(state),training_review=True,
+              steps=20,allocated_gpus=8)
+with initialize_config_dir(config_dir=str(Path(verl.__file__).parent/'trainer/config'),version_base=None):
+    resolved=compose(config_name='ppo_trainer',overrides=baseline_overrides(recipe,root/'grpo'))
+assert resolved.trainer.total_training_steps==20 and resolved.trainer.test_freq==-1
+assert resolved.trainer.val_before_train is False and resolved.data.custom_cls.name=='BandDataset'
 cls=get_dataset_class(cfg)
 def loader(d):
     atomic_json(state,{'difficulty':d});dataset=cls([str(manifest)],tokenizer,cfg)

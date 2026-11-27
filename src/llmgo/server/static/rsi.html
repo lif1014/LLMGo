@@ -84,8 +84,8 @@
     <details><summary>模型与测试协议</summary><p id="final-protocol"></p></details>
     <div id="final-games" class="matrix"></div>
   </section>
-  <section id="qwen-chess-panel" class="evaluation-panel final-dashboard" aria-label="Qwen3-8B-Chess独立对战">
-    <div class="grpo-heading"><div><p class="grpo-eyebrow">LOCAL MODEL MATCH</p><h2>Qwen3-8B-Chess · 独立对战</h2>
+  <section id="qwen-chess-panel" class="evaluation-panel final-dashboard" aria-label="本地模型独立对战">
+    <div class="grpo-heading"><div><p class="grpo-eyebrow">LOCAL MODEL MATCH</p><h2>本地模型 · 独立对战</h2>
       <p class="grpo-subtitle">所选 checkpoint 学生 · 40局 · 双方non-thinking／16384 tokens · 同卡双模型</p></div>
       <div class="grpo-controls"><label>实验 <select id="local-final-run"></select></label>
         <label><input id="local-final-latest" type="checkbox" checked> 跟随最新测试</label></div></div>
@@ -171,10 +171,10 @@
     }
     loadDashboardScript("static/rsi.js?v=harness-panel-20261117", "connection");
   </script>
-<script src="static/rsi-final.js?v=meta-on-demand-2"></script>
+<script src="static/rsi-final.js?v=local-models-20261127"></script>
 <script src="static/rsi-elo.js?v=checkpoint-elo-40parallel-1"></script>
 <script src="static/rsi-chess-r1.js?v=grpo-2"></script>
-<script src="static/rsi-grpo-metrics.js?v=grpo-metrics-1"></script>
+<script src="static/rsi-grpo-metrics.js?v=curriculum-20261127"></script>
 <script src="static/rsi-meta-acceptance.js?v=qwen38-meta-1"></script>
 <script src="static/rsi-phase2.js?v=harness-panel-20261117"></script>
 </body></html>

@@ -214,7 +214,7 @@
     try{
       if(!experiments.length||Date.now()-lastDiscovery>60000)await discover();
       const run=el('final-run').value;
-      if(!run){el('final-status').textContent=local?'暂无 Qwen3-8B-Chess 独立对战。':'暂无已启动的 DeepSeek 最终测试。';return;}
+      if(!run){el('final-status').textContent=local?'暂无本地模型独立对战。':'暂无已启动的 DeepSeek 最终测试。';return;}
       if(run!==selected){selected=run;generation++;el('final-games').replaceChildren();}
       await loadRun(run,generation);
     }catch(error){el('final-status').textContent='测试记录暂不可读：'+error.message;el('final-status').className='grpo-message error';}

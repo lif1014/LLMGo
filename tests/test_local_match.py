@@ -65,27 +65,35 @@ def test_submitter_uses_the_selected_fifteen_step_config(tmp_path,monkeypatch,ca
     assert json.loads(capsys.readouterr().out)['task_id']==123
 
 
-def test_two_models_share_one_gpu_and_play_all_forty_games(tmp_path,monkeypatch):
+@pytest.mark.parametrize('cards,opponent_name',[(1,'Qwen3-8B-Chess'),(2,'Qwen3.8-27B')])
+def test_two_models_play_all_forty_games_on_planned_devices(tmp_path,monkeypatch,cards,opponent_name):
     models=[]
     for name in ('student','opponent'):
         path=tmp_path/name;path.mkdir();atomic_json(path/'config.json',{})
         (path/'model.safetensors').write_bytes(name.encode());models.append(path)
     plan={'output':str(tmp_path/'run'),'inference_python':'fixture','opponent_revision':'pinned',
-          'student_cumulative_steps':15,
+          'student_cumulative_steps':15,'gpu_count':cards,'opponent_name':opponent_name,
           **{name+'_model':str(path) for name,path in zip(('student','opponent'),models)},
           **{name+'_identity':model_identity(path) for name,path in zip(('student','opponent'),models)}}
+    if cards==2:
+        plan.update(student_inference_python='student-python',opponent_inference_python='opponent-python',
+                    student_dtype='bfloat16',opponent_dtype='bfloat16',
+                    student_max_model_len=32768,opponent_max_model_len=32768)
     starts=[];ready=[];servers=[]
     class Server:
         def __init__(self,model,protocol,log,port,gpu,**kwargs):
             self.model=model;self.base_url=protocol['model_name'];self.options=kwargs
             self.started=False;self.stopped=False;servers.append(self)
-            assert gpu=='0' and kwargs['max_num_seqs']==40
+            assert gpu==('1' if cards==2 and model.name=='opponent' else '0') and kwargs['max_num_seqs']==40
+            if cards==2:
+                assert kwargs['python']==model.name+'-python'
+                assert kwargs['dtype']=='bfloat16' and kwargs['model_context_length']==32768
         def start(self):
             if starts:assert ready==['student']
             self.started=True;starts.append(self.model.name)
         def stop(self):self.stopped=True
     monkeypatch.setattr(module,'VllmServer',Server)
-    monkeypatch.setattr(module,'visible_gpu_ids',lambda:['0'])
+    monkeypatch.setattr(module,'visible_gpu_ids',lambda:[str(i) for i in range(cards)])
     monkeypatch.setattr(module,'_pick_ports',lambda *args:[8000,8001])
     def wait(services,timeout):
         assert timeout is None and services[0].started
@@ -105,7 +113,8 @@ def test_two_models_share_one_gpu_and_play_all_forty_games(tmp_path,monkeypatch)
     result=module.run(plan)
     assert result['status']=='completed' and result['games']==40
     assert (result['wins'],result['draws'],result['losses'])==(20,0,20)
-    assert [s.options['gpu_memory_utilization'] for s in servers]==[.35,.55]
+    assert [s.options['gpu_memory_utilization'] for s in servers]==([.35,.55] if cards==1 else [.9,.9])
+    assert result['opponent']['model']==opponent_name
     assert all(s.stopped for s in servers)
     assert len(requests)==160
     output=Path(plan['output'])/'final-test'

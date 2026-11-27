@@ -89,6 +89,7 @@
   const explorerSelect = make('select'); explorerSelect.setAttribute('aria-label', '选择训练标量'); const explorerChart = make('div'); explorer.append(explorerTitle, explorerSelect, explorerChart); section.append(explorer);
   const history = make('details', 'grpo-history'), historyTitle = make('summary', '', '逐步记录'), historyWrap = make('div', 'matrix'), historyControls = make('div', 'grpo-history-controls');
   const previous = make('button', '', '较早 25 步'), next = make('button', '', '较新 25 步'), pageLabel = make('span', 'muted'); previous.type = next.type = 'button'; historyControls.append(previous, pageLabel, next); history.append(historyTitle, historyWrap, historyControls); section.append(history);
+  const curriculum = make('div', 'matrix'); curriculum.hidden=true; section.append(curriculum);
   const footer = make('p', 'grpo-footnote', '指标来自远端实验原始记录。训练 Reward 与实战得分分别展示；缺失值显示 —。'); section.append(footer);
   const main = document.querySelector('main'); if (!main) return; main.prepend(section);
   let campaign = '', index = new Map(), selected = '', epoch = 0, refreshing = false, historyPage = 0, lastRender = null;
@@ -117,7 +118,7 @@
       const cache = caches.get(run) || newCache(); caches.set(run, cache);
       const responses = await Promise.allSettled([
         object(run, 'grpo/recipe.json'), object(run, 'grpo/progress.json'), object(run, 'progress.json'),
-        object(run, 'grpo/latest.json'), object(run, 'scaling/final.json'), get(endpoint(run, '/files'), true), object(run, 'grpo/resume.json')
+        object(run, 'grpo/latest.json'), object(run, 'scaling/final.json'), get(endpoint(run, '/files'), true), object(run, 'grpo/resume.json'), object(run, 'curriculum/history.json')
       ]);
       const values = responses.map(result => result.status === 'fulfilled' ? result.value : null);
       const errors = responses.filter(result => result.status === 'rejected').map(result => result.reason.message);
@@ -143,7 +144,7 @@
           if (row.optimizer_completed && row.logprob_change > 1e-9) upsert(cache, {...row, metrics:{...row.metrics, 'update/mean_abs_logprob_change':row.logprob_change}});
         }
       }
-      return {recipe:values[0], progress:values[1] || {}, outer:values[2] || {}, latest, final:values[4],
+      return {recipe:values[0], progress:values[1] || {}, outer:values[2] || {}, latest, final:values[4], curriculum:values[7],
         rows:[...cache.rows.values()].sort((a,b) => a.step-b.step), receipts, errors:[...errors, ...cache.warnings], cache};
     })();
     runReads.set(run, promise);
@@ -193,6 +194,22 @@
     historyWrap.replaceChildren(table); historyTitle.textContent = `逐步记录 · ${rows.length} 个 step`; pageLabel.textContent = `第 ${historyPage+1} / ${pages} 页`; previous.disabled = historyPage >= pages-1; next.disabled = historyPage === 0;
   }
   function render(run, data) {
+    curriculum.replaceChildren(); curriculum.hidden=!data.curriculum;
+    if(data.curriculum){
+      curriculum.append(make('h3','','L2 Score-driven Curriculum · 独立 baseline'));
+      const table=make('table'),head=make('tr');
+      for(const label of ['Step','训练难度','L2 胜 / 和 / 负','得分率','变化（百分点）','下一段'])head.append(make('th','',label));
+      table.append(head);
+      for(const row of data.curriculum.rows||[]){
+        const tr=make('tr'),s=row.statistics;
+        for(const value of [row.step,row.training_difficulty?'D'+row.training_difficulty:'起始基线',
+          `${s.wins} / ${s.draws} / ${s.losses}`,(100*row.score).toFixed(2)+'%',
+          row.improvement_pp===null?'—':row.improvement_pp.toFixed(2),
+          row.step>=20?'已完成20步':'D'+row.next_difficulty+(row.promote?' · 升级':'')])tr.append(make('td','',String(value)));
+        table.append(tr);
+      }
+      curriculum.append(table,make('p','muted','相邻 L2 得分率增加至少10个百分点才升一级；独立固定规则，不调用 Meta-Agent。'));
+    }
     const meta = index.get(run) || {}, completed = completedStep(data.rows, data.latest, data.receipts), status = statusOf(meta.job, data.outer, data.progress, completed, data.final);
     badge.textContent = status.label; badge.className = 'grpo-badge ' + status.tone; runName.textContent = run;
     detail.textContent = meta.job?.task_id ? '平台任务 ' + meta.job.task_id : meta.job?.status === 'PREPARED' ? '尚无平台任务 ID' : '远端实验记录';

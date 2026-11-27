@@ -31,3 +31,14 @@ Use `--run-id` for a separately receipted retry. The plan and protocol retain th
 cumulative training steps, and game records identify their actual match run. The default
 configuration continues to select the cumulative 20-step student. Existing tasks keep their
 frozen source, models and results. Both comparisons appear in the same Qwen3-8B-Chess panel.
+
+The independent Qwen Meta round2 cumulative20 match uses
+`configs/evaluation/qwen38-r2-c20-vs-qwen38-27b-20261127.json`: the selected student is
+j000003/local-step15 (`78aae83e...`), and the opponent is the existing local
+Qwen3.8-27B asset. One NORMAL job allocates2 H800, one TP=1 service per model.
+Each side uses its own installed inference environment, BF16 and32K model context;
+both play non-thinking with the same16,384-token chess response budget and prompt.
+The40 games,20 per color, share40 concurrent lanes. The opponent is pinned by the
+complete local model identity. No Codex tools, RL or external opponent API is used.
+The local-match Web panel displays the recorded opponent model name for both
+Qwen3-8B-Chess historical matches and the new Qwen3.8-27B comparison.

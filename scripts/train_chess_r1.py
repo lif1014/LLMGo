@@ -45,6 +45,14 @@ def main():
         r['steps'] == 2 and r.get('mode') != 'long_context_acceptance'))
     from llmgo.training.chess_r1_verl import atomic, progress, ChessR1TaskRunner
     from llmgo.training.chess_r1_config import overrides
+    import vllm.envs
+    if os.environ.get('LLMGO_GRPO_UNLIMITED_RPC') == '1':
+        if vllm.envs.VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS is not None:
+            raise RuntimeError('Training vLLM RPC startup hook was not loaded')
+    atomic(a.output/'rpc-timeout.json', {
+        'execute_model_timeout_seconds': vllm.envs.VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS,
+        'sample_tokens_timeout_seconds': vllm.envs.VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS,
+        'python_startup_path': os.environ.get('PYTHONPATH')})
     import ray
     import torch
     import verl
@@ -98,7 +106,9 @@ def main():
         env.update({k: os.environ[k] for k in ('CHESS_R1_RESUME_ATTEMPT', 'CHESS_R1_RESUME_STEP')})
         if 'CHESS_R1_SEGMENT_TARGET' in os.environ:
             env['CHESS_R1_SEGMENT_TARGET'] = str(segment_target)
-        env['PYTHONPATH'] = source
+        env['PYTHONPATH'] = os.pathsep.join([str(Path(source)/'llmgo/training/rpc_startup'),source])
+        if 'LLMGO_GRPO_UNLIMITED_RPC' in os.environ:
+            env['LLMGO_GRPO_UNLIMITED_RPC'] = os.environ['LLMGO_GRPO_UNLIMITED_RPC']
         for key in ('MAX_JOBS','FLASHINFER_NVCC_THREADS','TORCHINDUCTOR_COMPILE_THREADS',
                     'VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS','FLASHINFER_WORKSPACE_BASE',
                     'TORCHINDUCTOR_CACHE_DIR','TORCH_EXTENSIONS_DIR','VLLM_CACHE_ROOT'):

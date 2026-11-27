@@ -126,3 +126,7 @@ Meta 推理使用 model-autosft／NORMAL，或 model-new、model-claw-tool、mod
 8 H800／HIGH、20 GRPO步，step0/5/10/15/20以40局L2得分率決定下一段資料難度。
 相鄰增加至少10個百分點才升一檔；保留完整模型、optimizer及資料狀態。
 此目錄不納入一般研究快照或新Meta乾淨起點。GRPO指標欄另顯示難度與升級決策。
+
+2026-11-27：GRPO 的 vLLM `execute_model`／`sample_tokens` RPC 改為無期限等待，
+取代訓練入口原來的1800秒設定；訓練程序、Ray 與 spawned EngineCore 共用
+專用 startup hook，生效值寫入 `grpo/rpc-timeout.json`。詳見 `docs/rsi-operations.md`。

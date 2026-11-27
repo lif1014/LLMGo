@@ -52,3 +52,10 @@ DeepSeek 棋局可直接在網頁「DeepSeek · 最終測試」查看。選擇�
 2026-11-06：主研究暫停後，驗證的學生／DeepSeek HTTP、vLLM 就緒總等待、harness 子程序與 UCI 通訊均改為無時間期限。使用 `Controller.upgrade_validation()` 建立新受保護快照並刷新既有研究副本的 context；保留原快照、歷史任務、模型與棋局，不解除 research hold，也不啟動 Meta。若 meta-session 殘留 process，先以原宿主任務的終態證明程序已消失，備份會話後才清除失效程序欄位；不能只憑舊 updated 時間判定死亡。
 
 按需 Qwen GPU 與原 DeepSeek API 的共用啟動、選池與新研究入口見 [Meta execution](meta-execution.md)。兩者使用獨立 campaign／Codex home；安裝不解除現有研究暫停。
+
+GRPO rollout 的 `execute_model`／`sample_tokens` RPC 不設時間期限。
+GPU 入口以專用 Python startup hook 將 vLLM 的期限設為 `None`，並傳入
+Ray 與 spawned EngineCore；不使用 `0`（立即逾時），也不只刪除環境變數
+（會恢復 vLLM 預設300秒）。每次訓練寫 `grpo/rpc-timeout.json` 記錄生效值。
+此設定不修改共享 vLLM 安裝，既有凍結作業須在新的修復版本中採用；
+舊作業不會自動重提。取消期限本身不解決底層 GPU 運算停滯。

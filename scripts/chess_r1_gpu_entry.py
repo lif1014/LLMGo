@@ -31,15 +31,17 @@ def main():
     cache = ROOT/'var/runtime'/(output.parent.name if output.name == 'grpo' else output.name)
     for name in ('flashinfer', 'inductor', 'torch-extensions', 'vllm'):
         (cache/name).mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, PYTHONPATH=str(SOURCE/'src'), TOKENIZERS_PARALLELISM='false',
+    startup = SOURCE/'src/llmgo/training/rpc_startup'
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(startup),str(SOURCE/'src')]), TOKENIZERS_PARALLELISM='false',
                HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='offline',
                MAX_JOBS='4', FLASHINFER_NVCC_THREADS='1', TORCHINDUCTOR_COMPILE_THREADS='2',
-               VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS='1800',
+               LLMGO_GRPO_UNLIMITED_RPC='1',
                LLMGO_RUNTIME_ROOT=str(ROOT/'var/r'),
                FLASHINFER_WORKSPACE_BASE=str(cache/'flashinfer'),
                TORCHINDUCTOR_CACHE_DIR=str(cache/'inductor'),
                TORCH_EXTENSIONS_DIR=str(cache/'torch-extensions'),
                VLLM_CACHE_ROOT=str(cache/'vllm'))
+    env.pop('VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS', None)
     with (output/'logs/train.log').open('a') as log:
         completed = subprocess.run([args.python, '-B', str(SOURCE/'scripts/train_chess_r1.py'),
                                     '--recipe', str(args.recipe), '--output', str(output)],

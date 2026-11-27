@@ -1,0 +1,21 @@
+{
+  "run_id": "fixed-grpo20-vs-qwen38-27b-20261127",
+  "student_model": "var/runs/chess-legacy-20261106T034700-s20/model",
+  "student_sha256": "5e3271553461692a7193425f455b6f7060662851c103f12c2b30dec279515480",
+  "student_cumulative_steps": 20,
+  "opponent_model": "assets/models/Qwen3.8-27B",
+  "opponent_name": "Qwen3.8-27B",
+  "opponent_repo": "local-assets/Qwen3.8-27B",
+  "opponent_revision": "local-weights-pinned-by-model-identity",
+  "resource_pool": "model-autosft",
+  "priority": "NORMAL",
+  "gpu_count": 2,
+  "games": 40,
+  "parallel_games": 40,
+  "student_inference_python": "/user/lyh4170/venvs/llmgo-rsi-20261022-inference/bin/python",
+  "opponent_inference_python": "/user/lyh4170/venvs/llmgo-qwen38-meta-20261113/bin/python",
+  "student_max_model_len": 32768,
+  "opponent_max_model_len": 32768,
+  "student_dtype": "bfloat16",
+  "opponent_dtype": "bfloat16"
+}

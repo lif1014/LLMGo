@@ -121,3 +121,8 @@ Meta 推理使用 model-autosft／NORMAL，或 model-new、model-claw-tool、mod
 詳見 [Qwen3.8 操作說明](docs/qwen38-meta.md)（在docs目錄閱讀時使用 qwen38-meta.md）。
 訓練審查交接必須包含當前context的 training_review.request_id、action、reason、selected_step；
 執行 check_research_proposal.py 檢查後才交接，格式錯誤留在本回合修正。
+
+操作員獨立 baseline 在 `operator_baselines/l2_score_curriculum/`：原始4B起跑、
+8 H800／HIGH、20 GRPO步，step0/5/10/15/20以40局L2得分率決定下一段資料難度。
+相鄰增加至少10個百分點才升一檔；保留完整模型、optimizer及資料狀態。
+此目錄不納入一般研究快照或新Meta乾淨起點。GRPO指標欄另顯示難度與升級決策。

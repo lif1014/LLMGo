@@ -1,0 +1,21 @@
+{
+  "run_id": "qwen35-base-vs-qwen38-27b-20261127",
+  "student_model": "assets/models/Qwen3.5-4B",
+  "student_sha256": "0c3129c0a669beca441f07bfa7bb9e11c7d9ee626419e40195a95de7461feee7",
+  "student_cumulative_steps": 0,
+  "opponent_model": "assets/models/Qwen3.8-27B",
+  "opponent_name": "Qwen3.8-27B",
+  "opponent_repo": "local-assets/Qwen3.8-27B",
+  "opponent_revision": "local-weights-pinned-by-model-identity",
+  "resource_pool": "model-autosft",
+  "priority": "NORMAL",
+  "gpu_count": 2,
+  "games": 40,
+  "parallel_games": 40,
+  "student_inference_python": "/user/lyh4170/venvs/llmgo-rsi-20261022-inference/bin/python",
+  "opponent_inference_python": "/user/lyh4170/venvs/llmgo-qwen38-meta-20261113/bin/python",
+  "student_max_model_len": 32768,
+  "opponent_max_model_len": 32768,
+  "student_dtype": "bfloat16",
+  "opponent_dtype": "bfloat16"
+}

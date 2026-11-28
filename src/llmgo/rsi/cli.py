@@ -177,6 +177,9 @@ def main(argv=None):
         elif args.command == "memory":
             result = (controller.memory.search(args.search, args.limit) if args.search
                       else controller.memory.recent(args.limit, args.kind))
+            from .feedback import win_rates_only
+            if win_rates_only(controller.site):
+                result = controller.research_context()
         elif args.command == "note":
             result = controller.memory.append("research_note", {"text": args.text})
         elif args.command == "run":

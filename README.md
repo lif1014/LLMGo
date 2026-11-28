@@ -15,6 +15,8 @@ HIGH 名額保留給學生訓練；Meta 的 NORMAL／PREEMPTABLE 推理不占用
 新 Meta 研究的證據定位、完整棋譜統計與提案交接見 [操作手冊](docs/meta-research-operations.md)；
 不含歷史結論的訓練介面見 [新研究 GRPO 操作](docs/clean-grpo-pipeline.md)。
 
+DeepSeek 的可選「只提供 L2／L3 勝率」消融模式、預篩資料存取與全 NORMAL 並行啟動，見 [勝率回饋研究](docs/win-rate-ablation.md)。此選項只作用於明確指定的新研究；現有完整回饋模式與資料設定維持原行為。
+
 ## 目錄
 
 | 路徑 | 用途 |

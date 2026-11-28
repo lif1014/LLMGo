@@ -320,6 +320,9 @@ class Controller:
         self.state["phase"] = "BASELINE" if job["role"] == "baseline" else "EVALUATING"
 
     def research_context(self, *, review=None):
+        from .feedback import agent_context, win_rates_only
+        if win_rates_only(self.site):
+            return agent_context(self.memory, self.state, review)
         from .research_evidence import publish_evidence
         context=self.memory.context()
         context['research_evidence']=publish_evidence(self.root,self.state,review=review)
@@ -329,6 +332,7 @@ class Controller:
         if self.state.get("workspace"):
             folder=Path(self.state["workspace"])
             atomic_json(folder/"context.json",self.research_context())
+            self._publish_feedback(folder)
             return folder
         self.state["round"] += 1
         folder = inside(self.site["user_root"], Path(self.site["worktree_root"])/self.state["campaign_id"]/f"round-{self.state['round']:06d}")
@@ -339,11 +343,17 @@ class Controller:
         if parent.get("skills_path"):
             shutil.copy2(parent["skills_path"], folder/"skills.json")
         atomic_json(folder/"context.json", self.research_context())
+        self._publish_feedback(folder)
         atomic_json(folder/"proposal.json", {"hypothesis": "Describe the next experiment", "evidence_refs": [],
             "jobs": [], "evaluation": evaluation_plan({"levels":[2,3]}), "recommend": False})
         self.state["workspace"] = str(folder)
         self.save()
         return folder
+
+    def _publish_feedback(self, workspace):
+        from .feedback import publish_context, win_rates_only
+        if win_rates_only(self.site):
+            publish_context(workspace, read_json(Path(workspace)/'context.json'))
 
     def training_review(self,job):
         """Observe the shared disk, never issue a scheduler poll to find a review."""
@@ -364,8 +374,15 @@ class Controller:
         if not workspace.exists():
             source_snapshot(Path(payload['candidate_source']['root']),workspace)
             atomic_json(workspace/'proposal.json',{'hypothesis':f"Review training step {p['step']}",'jobs':[]})
-        atomic_json(workspace/'context.json',{'campaign':self.research_context(review=review),'training_review':review,
-            'curve':read_json(p['curve_path'])})
+        from .feedback import publish_context, review_view, win_rates_only
+        if win_rates_only(self.site):
+            context = self.research_context(review=review)
+            context['training_review'] = review_view(review)
+            publish_context(workspace, context)
+        else:
+            context = {'campaign':self.research_context(review=review),'training_review':review,
+                'curve':read_json(p['curve_path'])}
+        atomic_json(workspace/'context.json', context)
         self.state['training_review']={'request':str(path),'workspace':str(workspace),'step':p['step'],'request_id':review['request_id']}
         self.save()
         return {'status':'needs_training_review','workspace':str(workspace),'request':str(path)}
@@ -817,6 +834,9 @@ class Controller:
                         "检查L2/L3结果和败局每一步。选择continue、replan或finish；在proposal.json的training_review写request_id、action、reason、selected_step。"
                         "continue保留当前冻结配方并原地续训；replan保留父模型并在本副本修改下一轮方案；finish选择一个已评测checkpoint交用户做独立DeepSeek测试。"
                         "不要提交第二个GPU任务，不修改运行中的冻结源。使用正常finish_research.py交接，status=ready。")
+                    from .feedback import turn_prompt, win_rates_only
+                    if win_rates_only(self.site):
+                        prompt = turn_prompt(self.site, review=True)
                     try:
                         answer=active_backend.turn(Path(result['workspace']),prompt)
                         if answer['status']!='ready':
@@ -857,6 +877,9 @@ class Controller:
                         "按 docs/grpo-pipeline.md 的 recipe 与输出目录提交，训练和评测的 logs、JSON 与逐步棋谱全部写到远端项目 var/runs。"
                         "完成 proposal.json 与必要验证后调用 finish_research.py 交接；确有障碍时返回 needs_input。"
                         f"操作员恢复版本：{self.state.get('meta_request_revision', 0)}。")
+                    from .feedback import turn_prompt, win_rates_only
+                    if win_rates_only(self.site):
+                        prompt = turn_prompt(self.site)
                     try:
                         require_research(self.root)
                         if backend is None:

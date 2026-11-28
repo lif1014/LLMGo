@@ -161,6 +161,9 @@ class MemoryStore:
 
     def context(self):
         state = self.state()
+        from .feedback import agent_context, win_rates_only
+        if win_rates_only(state['site']):
+            return agent_context(self, state)
         summary = {k: state.get(k) for k in ("campaign_id", "phase", "round", "working", "recommended", "incumbent")}
         best = state.get("best")
         summary["best"] = {"candidate_id":best["candidate"]["id"], "score":best["score"], "panel":best["panel"]} if best else None

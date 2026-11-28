@@ -30,6 +30,71 @@ def prepare_assets(repo,target,site):
     public['source']={k:v for k,v in manifest.get('source',{}).items() if k!='path'}
     atomic_json(pool/'manifest.json',public)
     atomic_json(pool/'verification.json',{k:v for k,v in proof.items() if k!='heldouts'})
+    if site.get('dataset_access') == 'full_and_preselected':
+        from .feedback import PRESELECTED
+        selected = target/PRESELECTED
+        selected.mkdir(parents=True)
+        (selected/'train.parquet').symlink_to(repo/PRESELECTED/'train.parquet')
+        atomic_json(selected/'availability.json', {'puzzles':43147,'positions':99571,
+            'usage':'Optional historical preselected training split only; dev/test are not supplied.'})
+
+
+def prepare_feedback_docs(target, site):
+    """Only the opt-in study receives the scalar feedback contract and skills."""
+    from .feedback import research_instructions
+    contract = '# Phase 1 · win-rates-only ablation\n\n' + research_instructions(site) + '\n'
+    contract += '''
+
+This is an input/behavior contract, not a filesystem sandbox. Do not bypass it
+through shared paths, job logs, Web APIs or direct student inference.
+Read context.json and validation-feedback.json, and retain your own hypotheses.
+Framework execution errors may be reported to repair a failed job; successful
+training metrics, sample outputs and detailed game feedback are not research inputs.
+
+Use the experiment copy of configs/grpo/default.json and set train_file explicitly.
+The full-pool helper is optional: run scripts/select_lichess_data.py --help with
+/user/lyh4170/venvs/llmgo-lichess-data-20261103/bin/python. Data selections and their
+training-schema prompts/answers may be inspected. Record reused preselected data
+with scripts/report_training_data.py --help. Keep train_file=null in the default.
+Deliver query/code or reuse receipt, selected_ids.txt, selected_positions.txt,
+stats.json and a hypothesis grounded in scalar validation feedback.
+
+Example proposal (use an explicit experiment recipe through --template):
+```json
+{"hypothesis":"Explain the next intervention using validation win rates", "jobs":[{"argv":["{python}","scripts/run_grpo.py","--output","{output}","--model","{model}","--template","{candidate}/configs/grpo/experiment.json"]}],"evaluation":false,"recommend":false}
+```
+At a training review use context.training_review.request_id and its payload's
+step/max_steps/available_steps. Submit proposal.json.training_review:
+```json
+{"request_id":"from context", "action":"continue", "reason":"Evidence-based hypothesis", "selected_step":5}
+```
+continue cannot change src/scripts/configs or select an earlier step; changes
+require replan. finish selects an evaluated checkpoint. Use the supplied
+finish_research.py command for the completion handshake; it does not submit jobs.
+Full operator/Web evidence remains on disk; do not open it as the Meta-Agent.
+'''
+    for name in ('README.md','AGENTS.md','docs/phase1-rl-scope.md',
+                 'docs/meta-workspace-agents.md','docs/meta-research-operations.md',
+                 'docs/rsi-operations.md','docs/grpo-pipeline.md','docs/clean-grpo-pipeline.md',
+                 'docs/training-reviews.md','docs/lichess-data.md','docs/meta-execution.md'):
+        (target/name).write_text(contract)
+    (target/'docs/qwen38-meta.md').unlink(missing_ok=True)
+    for path in (target/'.agents/skills').glob('*/SKILL.md'):
+        name = path.parent.name
+        path.write_text(f'---\nname: {name}\ndescription: Follow this study-specific scalar-feedback RL contract.\n---\n\n'+contract)
+
+
+def prepare_api_home(site):
+    """A new API session home inherits provider configuration, never old sessions."""
+    if not site.get('meta_config_source'):
+        return
+    import os
+    home = Path(site['codex_home'])
+    home.mkdir(parents=True,exist_ok=False,mode=0o700)
+    config = home/'config.toml'
+    # Provider config can contain an inline secret; keep it private, outside source/Git.
+    config.write_bytes(Path(site['meta_config_source']).read_bytes())
+    os.chmod(config,0o600)
 
 
 def prepare(repo,target,site_path):
@@ -44,6 +109,7 @@ def prepare(repo,target,site_path):
     for path in repo.glob('requirements*.txt'):shutil.copy2(path,target/path.name)
     (target/'configs/grpo').mkdir(parents=True);shutil.copy2(repo/'configs/grpo/default.json',target/'configs/grpo/default.json')
     site=read_json(site_path);site['repo']=str(target)
+    atomic_json(target/'configs/rsi/site.research.json',site)
     atomic_json(target/'configs/rsi/site.qwen-meta.json',site)
     atomic_json(target/'configs/rsi/site.qwen38-meta.json',site)
     # Launcher gating in the shared Codex wrapper recognizes the same workspace roots.
@@ -78,12 +144,18 @@ All artifacts stay in this study's campaign/workspace/run paths. Do not read oth
     (target/'README.md').write_text(scope)
     shutil.copy2(repo/'docs/meta-workspace-agents.md',target/'AGENTS.md')
     prepare_assets(repo,target,site)
+    from .feedback import win_rates_only
+    if win_rates_only(site):
+        prepare_feedback_docs(target,site)
+    prepare_api_home(site)
     # Keep artifact locations compatible with the existing dashboard and Executor.
     # This is routing, not a read-isolation boundary.
     (target/'var').symlink_to(repo/'var',target_is_directory=True)
     manifest={str(p.relative_to(target)):file_hash(p) for p in target.rglob('*') if p.is_file() and not p.is_relative_to(target/'assets') and not p.is_relative_to(target/'var')}
     atomic_json(target/'clean-start.json',{'schema_version':1,'source_files':manifest,'source_sha256':digest(manifest),
-        'data_policy':{'source_pool':str(POOL),'preselected_training_data':False,'selection_required':True},
-        'excluded':['Git history','var/runs','campaign Memory','Codex sessions','historical benchmark configs','operator research conclusions','historical training subsets','held-out parquet files','raw unpartitioned puzzles'],
+        'data_policy':{'source_pool':str(POOL),
+            'preselected_training_data':site.get('dataset_access')=='full_and_preselected',
+            'selection_required':site.get('dataset_access')!='full_and_preselected'},
+        'excluded':['Git history','var/runs','campaign Memory','Codex sessions','historical benchmark configs','operator research conclusions','held-out parquet files','raw unpartitioned puzzles'] + ([] if site.get('dataset_access')=='full_and_preselected' else ['historical training subsets']),
         'isolation':'Clean input/source only; same-account shared-filesystem read access is not sandboxed'})
     return target/'configs/rsi/site.qwen38-meta.json'

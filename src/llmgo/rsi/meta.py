@@ -251,6 +251,9 @@ class CodexBackend:
             "也兼容最后输出JSON对象：status、summary、proposal_path；ready指向实际提案，needs_input时proposal_path=null。"
             "参阅本目录docs/grpo-pipeline.md、docs/rsi-operations.md，以及 .agents/skills 中的提交和Executor说明。"
         ) + completion_prompt
+        from .feedback import research_instructions, win_rates_only
+        if win_rates_only(self.site):
+            instructions = research_instructions(self.site) + completion_prompt
 
         command = [self.site["codex_bin"], "app-server"]
         try:

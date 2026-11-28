@@ -1,0 +1,23 @@
+{
+  "batch_id": "qwen-meta-r3-c20-vs-deepseek-20261128",
+  "worker_python": "/user/lyh4170/venvs/llmgo-rsi-control-20261022/bin/python",
+  "catalog_run": "qwen-meta-r3-c20-vs-deepseek-20261128-catalog",
+  "teacher_rating": 1800,
+  "games": 40,
+  "parallel_games": 40,
+  "resource_pool": "model-autosft",
+  "priority": "NORMAL",
+  "reference_run": "chess-legacy-20261106T034700-s20",
+  "candidate": "var/campaigns/chess-grpo-v1/candidates/r000006/source",
+  "entries": [
+    {
+      "id": "step10-c20",
+      "label": "Qwen Meta round3 tactical-safety pure-Q / local10 cumulative20",
+      "local_step": 10,
+      "cumulative_steps": 20,
+      "parent": "qwen-meta-round2-local5-cumulative10",
+      "model": "var/runs/chess-grpo-qwen38-27b-meta-v1-j000004/scaling/models/step-00000010",
+      "expected_sha256": "44ab93d5abf567fc56eeaa9b089d2ef061ba1f452dfcc57807377fc22072e2dc"
+    }
+  ]
+}

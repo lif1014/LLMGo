@@ -1,0 +1,23 @@
+{
+  "batch_id": "curriculum15-vs-deepseek-20261128",
+  "worker_python": "/user/lyh4170/venvs/llmgo-rsi-control-20261022/bin/python",
+  "catalog_run": "curriculum15-vs-deepseek-20261128-catalog",
+  "teacher_rating": 1800,
+  "games": 40,
+  "parallel_games": 40,
+  "resource_pool": "model-autosft",
+  "priority": "NORMAL",
+  "reference_run": "chess-legacy-20261106T034700-s20",
+  "candidate": "var/campaigns/chess-grpo-v1/candidates/r000006/source",
+  "entries": [
+    {
+      "id": "step15",
+      "label": "L2 Score-driven Curriculum step15",
+      "local_step": 15,
+      "cumulative_steps": 15,
+      "parent": "curriculum-step10",
+      "model": "var/runs/baseline-l2-score-curriculum-20261127-resume-step5/scaling/models/step-00000015",
+      "expected_sha256": "8190879bb0c702e5d8eab8cfb8e05b6c10c8d0b1d0ea825639ec57614b0d5a82"
+    }
+  ]
+}

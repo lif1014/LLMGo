@@ -7,4 +7,7 @@ description: 依 LLMGo! 研究提案提交、監控和收集 Chess-R1 GRPO 或�
 
 研究輸出位於 `LLMGo!/var/runs/<campaign>-<job>`。GRPO 配方、日誌、原生 checkpoint 和模型位於其 `grpo/`，Worker 的 `result.json` 和 `submission.json` 位於根目錄。正式評測每局必有完整 `events.jsonl`、summary、完整性收據；基礎設施錯誤不能計入勝負。新 campaign 必須從新配置建立，不熱改舊凍結快照。
 
-新版 L2/L3 全面板合併為 evaluate_panel 任務，每卡一個 vLLM，40 局共用佇列，同時上限40局；每副本max_num_seqs=40。每檔仍獨立20局，全部完成才回到Meta決策；等待排程與走棋期間只由Python處理，不用LLM輪詢。根目錄games下的ID帶難度／step，完整指標在evaluations/L2、L3或scaling/evaluations/step-N中。原任務的凍結版本不變。
+新版L2/L3全面板合併為evaluate_panel，固定1張GPU、1個TP=1 vLLM，兩檔各40局共用80局佇列，max_num_seqs=80；全部完成才回到Meta決策，等待由Python處理。原凍結任務保持原排程與回執。
+
+
+2026-11-29 驗證排程：後續採用新版受保護快照的 L2/L3 各40局驗證固定只用1卡、1個 TP=1 vLLM，max_num_seqs=80，總並發最多80局。GRPO訓練卡數與rollout設定不改；訓練內驗證仍保留原allocation。舊凍結任務不熱更新，保留原排程與歷史回執。

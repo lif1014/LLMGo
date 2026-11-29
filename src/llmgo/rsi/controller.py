@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from llmgo.remote.lifecycle import JobExecutor
 from .artifacts import source_snapshot, verify_source, write_manifest
-from .contracts import SCHEMA, MAX_GAME_PLIES, VALIDATION_GAMES, atomic_json, digest, file_hash, identifier, inside, model_identity, protocol, read_json, utc
+from .contracts import SCHEMA, MAX_GAME_PLIES, VALIDATION_GAMES, VALIDATION_GPU_COUNT, VALIDATION_VLLM_MAX_NUM_SEQS, atomic_json, digest, file_hash, identifier, inside, model_identity, protocol, read_json, utc
 from .evaluator import engine_identity
 from .ladder import evaluation_plan, panel_summary, opponent
 from .memory import CampaignLocked, MemoryStore
@@ -129,7 +129,7 @@ class Controller:
         if workspace: shutil.copy2(workspace/'context.json',folder/'previous-context.json')
         snapshot=source_snapshot(Path(repo or self.site['repo']),folder/'source')
         policy={'games_per_level':VALIDATION_GAMES,'white_per_level':20,'black_per_level':20,
-                'vllm_max_num_seqs':20,'max_parallel_games':80,
+                'gpu_count':VALIDATION_GPU_COUNT,'vllm_max_num_seqs':VALIDATION_VLLM_MAX_NUM_SEQS,'max_parallel_games':80,
                 'max_plies':MAX_GAME_PLIES,'fivefold_repetition':True,
                 'request_timeout_seconds':None,'service_ready_timeout_seconds':None,
                 'harness_timeout_seconds':None,'uci_timeout_seconds':None}
@@ -186,8 +186,9 @@ class Controller:
                 batches.append({'protocol':batch_protocol,'engine_identity':actual_engine,
                     'seed_schedule':[10000*int(selected*10)+100*batch_index+i for i in range(batch_protocol['games']//2)],
                     'comparison_id':f"{'baseline10' if short_baseline else 'validation'+str(games)}:L{selected}:b{batch_index}"})
+            evaluation_gpus = VALIDATION_GPU_COUNT if games==VALIDATION_GAMES else candidate.get('proposal',{}).get('evaluation_gpus',self.site['gpu_count'])
             payload.update(**batches[0],track=track,
-                resources={'gpu_count':candidate.get('proposal',{}).get('evaluation_gpus',self.site['gpu_count'])},
+                resources={'gpu_count':evaluation_gpus},
                 reference_source=self.state['initial']['source'])
             if kind=='evaluate_panel':
                 total=sum(row['protocol']['games'] for row in batches)
@@ -873,7 +874,7 @@ class Controller:
                         "用户要求先围绕L2失败模式提交并执行RL训练，不以先做L2.5诊断代替首个训练方案；训练策略自主选择。"
                         "context.research_evidence直接提供已核验的正式metrics、完整逐手时间线和固定分析Python。先读该索引与OPERATOR_GUIDANCE.md（若存在），不要猜路径、解压JSONL或安装依赖。"
                         "正式metrics是分数唯一来源；评测协议不可修改，禁止把对局截为4步，展示截取不用于长度统计。"
-                        "L2/L3 后续基线和验证每档40局、白黑各20局，共80局共享队列；每个评测vLLM副本max_num_seqs=20。五次重复局面自动和棋，棋步上限300半步（150回合）。旧规则与旧局数的结果保留，不混为相同协议。默认每5个optimizer step保存完整checkpoint并验证，验证后你决定continue、replan或finish；读取rsi-training-review技能。"
+                        "L2/L3 后续基线和验证每档40局、白黑各20局，共80局共享队列；验证只启用1张卡与1个vLLM副本，max_num_seqs=80。五次重复局面自动和棋，棋步上限300半步（150回合）。旧规则与旧局数的结果保留，不混为相同协议。默认每5个optimizer step保存完整checkpoint并验证，验证后你决定continue、replan或finish；读取rsi-training-review技能。"
                         "保留全部中间checkpoint、原始得分与observed-best曲线；不把观测最优包络当作实际能力单调增长。DeepSeek non-thinking只留给用户做最终测试。每任务最多8 GPU，默认HIGH，同时最多一个HIGH任务。"
                         "按 docs/grpo-pipeline.md 的 recipe 与输出目录提交，训练和评测的 logs、JSON 与逐步棋谱全部写到远端项目 var/runs。"
                         "完成 proposal.json 与必要验证后调用 finish_research.py 交接；确有障碍时返回 needs_input。"

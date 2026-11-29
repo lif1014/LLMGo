@@ -11,7 +11,7 @@ description: 为本项目在 Cybertron 查询自己的资源和任务，按用�
 2026-10-30用户更新：自有GPU任务并发上限为5个（含排队、启动和运行），每任务最多8GPU；提交前按--own与intent对账，不为腾资源停止其他实验。
 只写 `/user/lyh4170`；现有模型和已获许可的来源配置只读。不改 `$HOME`，也不打印认证材料。
 
-评测默认8个单卡Qwen副本，每卡TP=1，L2/L3各20局合并为40局共享队列；8卡时每卡约5局，每副本max_num_seqs=40，全池并发上限40。所有副本先就绪再派发对局。`python scripts/request_evaluation.py --level L2 --gpus 4` 可改为4卡，不改变正式比赛数；单档请求仍为20局。Chess-R1 GRPO 使用同任务的 CPU 270M reward oracle；申请卡数须與冻结配方一致。GPU任务交给Executor每600秒查询一次，纯CPU任务可较频繁查询。
+主線評測固定1張GPU、1個TP=1 Qwen vLLM副本，L2/L3各40局、共用80局佇列，max_num_seqs=80，最多同時80局。單檔仍為40局。GRPO訓練卡數與rollout設定不改，獎勵仍用同任務CPU的270M oracle；訓練內驗證只用allocation中的1卡。GPU排程由Executor每600秒查詢。
 
 2026-11-03 使用者明確更新授權：預設 HIGH，同時最多一個活動或提交不確定的 HIGH 任務；這取代參考原文中的歷史 NORMAL 限制，官方原文仍原樣保留。提交不確定先對帳，不搶占或停止其他任務。
 
@@ -27,3 +27,6 @@ description: 为本项目在 Cybertron 查询自己的资源和任务，按用�
 - `cctl file-task` 是远端文件间操作，不是本机上传命令；当前 CLI 没有已验证的 devspace exec。用户负责首次上传本机代码和模型。
 
 来源示例与任务 ID、共享盘和使用命令见 `docs/rsi-submission-and-files.md`。配置复制已完成，不重复复制或覆盖来源。
+
+
+2026-11-29 驗證排程：後續採用新版受保護快照的 L2/L3 各40局驗證固定只用1卡、1個 TP=1 vLLM，max_num_seqs=80，總並發最多80局。GRPO訓練卡數與rollout設定不改；訓練內驗證仍保留原allocation。舊凍結任務不熱更新，保留原排程與歷史回執。

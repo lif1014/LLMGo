@@ -103,8 +103,8 @@ def load_site(path: str | Path) -> dict:
     if type(site.get("gpu_count")) is not int or not 1 <= site["gpu_count"] <= 8:
         raise ValueError("Default worker gpu_count must be an integer from 1 to 8")
     for key,default in [('eval_games_per_gpu',2),('eval_max_parallel_games',40),('eval_vllm_max_num_seqs',8)]:
-        if type(site.get(key,default)) is not int or not 1<=site.get(key,default)<=40:
-            raise ValueError(key+' must be an integer from 1 to 40')
+        if type(site.get(key,default)) is not int or not 1<=site.get(key,default)<=80:
+            raise ValueError(key+' must be an integer from 1 to 80')
     if site.get('eval_games_per_gpu',2)>site.get('eval_vllm_max_num_seqs',8):
         raise ValueError('Game concurrency exceeds the vLLM sequence capacity')
     if type(site.get('eval_shared_levels',False)) is not bool:
@@ -154,7 +154,8 @@ def worker_environment(site: dict) -> dict:
 
 MAX_GAME_PLIES = 300
 VALIDATION_GAMES = 40
-VALIDATION_VLLM_MAX_NUM_SEQS = 20
+VALIDATION_GPU_COUNT = 1
+VALIDATION_VLLM_MAX_NUM_SEQS = 80
 
 
 def protocol(opponent: dict, engine: str, seed: int = 0, *, baseline=False, games=None) -> dict:

@@ -84,7 +84,7 @@ Meta-Agent 可提交單檔 L2、L2.5、L3 驗證，或以 `--full-panel` 同時�
 
 預設每 5 個 GRPO step（verl `global_step`，每步含多次 optimizer minibatch 更新）完成 L2/L3 各 40 局驗證，由 Meta-Agent 選擇 continue / replan / finish，保留中間 checkpoint、原始分數與 observed-best 曲線。Controller 使用外部 Executor，GPU 排程查詢間隔 600 秒。流程與輸出路徑見 [分段訓練說明](docs/training-reviews.md)。
 
-L2/L3 基線和驗證共用 80 局佇列，每檔 40 局、白黑各 20 局。每卡一個 TP=1 vLLM，max_num_seqs=20，每副本最多 20 局並行；8 卡可同時進行 80 局（每卡約 10 局），1 卡時最多並行 20 局，其餘排隊。兩檔各自保存指標和完整棋譜。新受保護驗證版本固定此政策，覆蓋相容 site 中的舊併發值；GRPO 訓練 rollout 384 seqs 和獨立 DeepSeek 測試不受此更改影響。
+L2/L3 基線和驗證共用 80 局佇列，每檔 40 局、白黑各 20 局。驗證只啟用 1 張 GPU、1 個 TP=1 vLLM，max_num_seqs=80，最多同時進行 80 局。獨立驗證申請 1 卡；訓練內驗證只使用原 allocation 中的 1 卡，其餘卡仍由訓練作業保留。兩檔各自保存指標和完整棋譜。新受保護驗證版本固定此政策，覆蓋相容 site 中的舊併發值；GRPO 訓練 rollout 384 seqs 和獨立 DeepSeek 測試不受此更改影響。
 
 網頁評測表按 L2、L3 分行顯示勝／和／負、勝率與得分率；跨難度總表與 GRPO 的每個 checkpoint 表另列兩檔的實際局數。新驗證每檔40局，歷史20局批次保留各自分母，不因預設值更新而重算成40局。勝率為勝局／有效完成局，得分率為（勝局＋半數和局）／有效完成局。
 

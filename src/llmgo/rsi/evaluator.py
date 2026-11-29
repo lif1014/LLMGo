@@ -16,7 +16,7 @@ from pathlib import Path
 from llmgo.training.chess_r1 import messages, extract_answer, ANSWER_PROTOCOL
 from llmgo.rsi.game import ChessEpisode
 from llmgo.runtime.uci_player import UciPlayer
-from .contracts import VALIDATION_VLLM_MAX_NUM_SEQS, atomic_json, digest, file_hash, model_identity, read_json, validate_protocol, utc, inside
+from .contracts import VALIDATION_GPU_COUNT, VALIDATION_VLLM_MAX_NUM_SEQS, atomic_json, digest, file_hash, model_identity, read_json, validate_protocol, utc, inside
 from .ladder import batch_stats
 from .evaluation_pool import EvaluationReplica
 from .artifacts import verify_source
@@ -262,7 +262,9 @@ def evaluate_many(payloads):
         if actual!=payload['engine_identity']:
             raise ValueError('Opponent binary, NNUE or options changed')
         engines.append(actual);pinned.append({**payload,'expected_model_sha256':identity['sha256']})
-    games=asyncio.run(parallel_panel(pinned,helpers,gpus[:count]))
+    # Reviewed training retains its allocation; only one card serves the panel.
+    serving_count = VALIDATION_GPU_COUNT if any(p['protocol']['games']==40 for p in payloads) else count
+    games=asyncio.run(parallel_panel(pinned,helpers,gpus[:serving_count]))
     # Verify the whole shared run before publishing any level's official score.
     verify_source(first['source']);verify_source(first['candidate_source'])
     if model_identity(first['model_path'])!=identity:
@@ -339,8 +341,8 @@ async def parallel_panel(payloads,helpers,gpus):
     lanes=VALIDATION_VLLM_MAX_NUM_SEQS if modern else first.get('evaluation_games_per_gpu',site.get('eval_games_per_gpu',2))
     cap=80 if modern else site.get('eval_max_parallel_games',40)
     lanes=min(lanes,VALIDATION_VLLM_MAX_NUM_SEQS)
-    if type(lanes) is not int or not 1<=lanes<=40 or type(cap) is not int or not 1<=cap<=80:
-        raise ValueError('Evaluation per-replica concurrency must be 1..40 and pool concurrency 1..80')
+    if type(lanes) is not int or not 1<=lanes<=80 or type(cap) is not int or not 1<=cap<=80:
+        raise ValueError('Evaluation per-replica concurrency must be 1..80 and pool concurrency 1..80')
     parallelism=min(total,lanes*len(gpus),cap)
     # Forty blocking HTTP requests must not be throttled by asyncio's default
     # 32-thread executor while chess engines are also using to_thread.

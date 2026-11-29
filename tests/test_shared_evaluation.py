@@ -1,4 +1,4 @@
-"""Real queue/lifecycle with fake inference: all forty games must overlap."""
+"""Real queue/lifecycle with fake inference: one card serves all 80 games."""
 import asyncio
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -14,6 +14,8 @@ from llmgo.rsi.ladder import opponent
 
 
 def fixture(tmp_path,monkeypatch,gpu_count=8,fail=False,games=20):
+    serving_gpus=1 if games==40 else gpu_count
+    peak=min(2*games,80 if games==40 else 40)
     repo=tmp_path/'repo';repo.mkdir();model=tmp_path/'model';model.mkdir()
     atomic_json(model/'config.json',{});(model/'model.safetensors').write_bytes(b'fixture weights')
     site={'user_root':str(tmp_path),'repo':str(repo),'base_model':str(model),'engine':'fixture',
@@ -25,7 +27,7 @@ def fixture(tmp_path,monkeypatch,gpu_count=8,fail=False,games=20):
            'calls':0,'servers':[],'ready':set(),'barrier':None}
     class Server:
         def __init__(self,model,protocol,log,port,gpu,**kwargs):
-            assert kwargs['max_num_seqs']==20
+            assert kwargs['max_num_seqs']==80
             self.gpu=gpu;self.base_url='fixture-'+gpu
             stats['servers'].append(self)
             self.starts=self.stops=0
@@ -43,14 +45,14 @@ def fixture(tmp_path,monkeypatch,gpu_count=8,fail=False,games=20):
     async def play(p,url,cards,out,*,indices):
         index=next(iter(indices));level=p['protocol']['opponent']['level'];gpu=url.split('-')[-1]
         if fail and level==3 and index==0:raise RuntimeError('fixture engine failure')
-        assert len(stats['ready'])==gpu_count  # no game before every replica is ready
+        assert len(stats['ready'])==serving_gpus  # no game before serving replicas are ready
         stats['calls']+=1;stats['active']+=1;stats['active_gpu'][gpu]+=1
         stats['peak']=max(stats['peak'],stats['active'])
         stats['peak_gpu'][gpu]=max(stats['peak_gpu'][gpu],stats['active_gpu'][gpu])
         stats['levels_gpu'][gpu].add(level)
         if not fail:
             if stats['barrier'] is None:stats['barrier']=asyncio.Event()
-            if stats['active']==min(2*games,20*gpu_count):stats['barrier'].set()
+            if stats['active']==peak:stats['barrier'].set()
             await asyncio.wait_for(stats['barrier'].wait(),timeout=5)
         else:await asyncio.sleep(.001)
         gid=f"{p.get('game_id_prefix',p['job_id'])}-{index:02d}"
@@ -83,31 +85,35 @@ def fixture(tmp_path,monkeypatch,gpu_count=8,fail=False,games=20):
 
 @pytest.mark.parametrize('gpu_count',[1,8])
 @pytest.mark.parametrize('games',[20,40])
-def test_shared_queue_respects_twenty_lanes_and_batch_size(tmp_path,monkeypatch,gpu_count,games):
+def test_shared_queue_uses_one_card_for_eighty_games_and_keeps_legacy_batches(tmp_path,monkeypatch,gpu_count,games):
     site,payloads,stats=fixture(tmp_path,monkeypatch,gpu_count,games=games)
-    peak=min(2*games,20*gpu_count)
+    serving_gpus=1 if games==40 else gpu_count
+    peak=min(2*games,80 if games==40 else 40)
     paths=evaluator.evaluate_many(payloads)
     assert stats['peak']==peak and stats['calls']==2*games
-    assert len(stats['servers'])==gpu_count
+    assert len(stats['servers'])==serving_gpus
     assert all(s.starts==s.stops==1 for s in stats['servers'])
-    assert all(value==peak//gpu_count for value in stats['peak_gpu'].values())
+    assert all(value==peak//serving_gpus for value in stats['peak_gpu'].values())
     assert all(levels=={2,3} for levels in stats['levels_gpu'].values())
     assert [read_json(path)['statistics']['games'] for path in paths]==[games,games]
     assert [read_json(path)['protocol']['opponent']['level'] for path in paths]==[2,3]
     progress=read_json(Path(payloads[0]['panel_output'])/'progress.json')
     assert progress['parallelism']==peak and progress['completed_games']==2*games
-    assert progress['games_per_gpu']==peak//gpu_count
+    assert progress['games_per_gpu']==peak//serving_gpus
+    if games==40:
+        assert progress['replica_count']==1 and progress['games_per_gpu_limit']==80
     # A completed retry reuses verified games and starts no extra vLLM replica.
     evaluator.evaluate_many(payloads)
-    assert stats['calls']==2*games and len(stats['servers'])==gpu_count
+    assert stats['calls']==2*games and len(stats['servers'])==serving_gpus
 
 
-def test_failed_level_keeps_games_but_publishes_no_official_panel(tmp_path,monkeypatch):
-    site,payloads,stats=fixture(tmp_path,monkeypatch,fail=True)
+@pytest.mark.parametrize('games',[20,40])
+def test_failed_level_keeps_games_but_publishes_no_official_panel(tmp_path,monkeypatch,games):
+    site,payloads,stats=fixture(tmp_path,monkeypatch,fail=True,games=games)
     with pytest.raises(RuntimeError,match='Parallel evaluation incomplete'):
         evaluator.evaluate_many(payloads)
-    assert len(list(Path(payloads[0]['output']).glob('game_results/*.json')))==20
-    assert len(list(Path(payloads[1]['output']).glob('game_results/*.json')))==19
+    assert len(list(Path(payloads[0]['output']).glob('game_results/*.json')))==games
+    assert len(list(Path(payloads[1]['output']).glob('game_results/*.json')))==games-1
     assert all(not (Path(p['output'])/'metrics.json').exists() for p in payloads)
     assert all(server.stops==1 for server in stats['servers'])
 
@@ -136,6 +142,7 @@ def test_baseline_is_one_job_with_two_independent_forty_game_metrics(tmp_path,mo
     payload=read_json(job['manifest'])['payload']
     assert job['kind']=='evaluate_panel' and job['levels']==[2,3]
     assert payload['protocol']['games']==80
+    assert payload['resources']['gpu_count']==1
     from llmgo.rsi import worker
     monkeypatch.setenv('LLMGO_RSI_WORKER','0')
     monkeypatch.setattr(worker,'worker_environment',lambda _: {})
@@ -171,6 +178,7 @@ def test_validation_upgrade_preserves_paused_workspace_and_legacy_identity(tmp_p
     assert receipt['policy']['games_per_level']==40
     assert c.state['workspace']==str(ws) and (ws/'research.py').read_text()=='# keep research'
     assert c.state['initial']==initial and c.site==canonical and c.state['active_job'] is None
-    assert read_json(ws/'context.json')['state']['validation_policy']['vllm_max_num_seqs']==20
+    assert read_json(ws/'context.json')['state']['validation_policy']['vllm_max_num_seqs']==80
+    assert receipt['policy']['gpu_count']==1
     assert all(receipt['policy'][key] is None for key in (
         'request_timeout_seconds','service_ready_timeout_seconds','harness_timeout_seconds','uci_timeout_seconds'))

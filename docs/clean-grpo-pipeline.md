@@ -57,7 +57,7 @@ continue 保持凍結配方原地繼續；replan 在自己的副本改下一實�
 改配方不能偽裝成原實驗的精確續訓。不得把不同權重／協議或部分棋局混為同一分數。
 
 L2/L3各40局，白黑各20；可自行提出L2.5診斷。棋步上限300半步，五次重複自動和棋。
-每卡一個vLLM副本，評測max_num_seqs=20；學生訓練使用model-autosft/HIGH、最多8卡，訓練內驗證共用該allocation；獨立驗證用model-autosft/NORMAL。
+每卡一個vLLM副本，評測max_num_seqs=80；學生訓練使用model-autosft/HIGH、最多8卡，訓練內驗證共用該allocation；獨立驗證用model-autosft/NORMAL。
 Meta一卡的四池排程由框架管理，見 docs/meta-execution.md，不自行提交推理卡。
 
 ## 產物位置
@@ -109,3 +109,6 @@ Meta 推理使用 model-autosft／NORMAL，或 model-new、model-claw-tool、mod
 詳見 [Qwen3.8 操作說明](qwen38-meta.md)。
 訓練審查交接必須包含當前context的 training_review.request_id、action、reason、selected_step；
 執行 check_research_proposal.py 檢查後才交接，格式錯誤留在本回合修正。
+
+
+2026-11-29 驗證排程：後續採用新版受保護快照的 L2/L3 各40局驗證固定只用1卡、1個 TP=1 vLLM，max_num_seqs=80，總並發最多80局。GRPO訓練卡數與rollout設定不改；訓練內驗證仍保留原allocation。舊凍結任務不熱更新，保留原排程與歷史回執。

@@ -12,7 +12,7 @@ def test_request_preserves_training_plan_and_model(tmp_path):
     result=request_evaluation(tmp_path,level=2.5)
     actual=json.loads(path.read_text())
     assert result['proposal_path']==str(path) and result['status']=='ready'
-    assert actual=={**original,'evaluation':{'levels':[2.5],'tracks':['player']},'evaluation_gpus':8}
+    assert actual=={**original,'evaluation':{'levels':[2.5],'tracks':['player']},'evaluation_gpus':1}
 
 
 def test_cli_can_request_full_panel_or_model_control(tmp_path,monkeypatch,capsys):
@@ -25,6 +25,7 @@ def test_cli_can_request_full_panel_or_model_control(tmp_path,monkeypatch,capsys
     actual=json.loads(path.read_text())
     assert actual['evaluation']=={'levels':[2,3],'tracks':['player','model']}
     assert actual['evaluation_batch']==2
+    assert actual['evaluation_gpus']==1
 
 
 @pytest.mark.parametrize('arguments',[['--level','L1'],['--level','L4'],

@@ -67,8 +67,8 @@ class VllmServer:
         self.port = port
         self.gpu_id = gpu_id
         self.python = python
-        if type(max_num_seqs) is not int or not 1<=max_num_seqs<=40:
-            raise ValueError('vLLM max_num_seqs must be an integer from 1 to 40')
+        if type(max_num_seqs) is not int or not 1<=max_num_seqs<=80:
+            raise ValueError('vLLM max_num_seqs must be an integer from 1 to 80')
         self.max_num_seqs=max_num_seqs
         if async_scheduling is not None and type(async_scheduling) is not bool:
             raise ValueError('async_scheduling must be a boolean or None')

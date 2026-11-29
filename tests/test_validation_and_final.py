@@ -194,16 +194,18 @@ def test_replacement_reuses_verified_completed_game_and_replays_missing_game(fin
         module.run(model,candidate,output.parent.parent/'mismatch/final-test',games=2,resume_from=output)
 
 
-def test_final_replica_explicitly_disables_async_scheduler(tmp_path,monkeypatch):
+@pytest.mark.parametrize('capacity',[20,80])
+def test_final_replica_explicitly_disables_async_scheduler(tmp_path,monkeypatch,capacity):
     from llmgo.rsi.service import VllmServer
     from llmgo.rsi.deepseek_final import PROTOCOL
     calls=[]
     monkeypatch.setattr('llmgo.rsi.service.subprocess.Popen',lambda argv,**kw:calls.append((argv,kw)))
     server=VllmServer(tmp_path/'model',PROTOCOL,tmp_path/'vllm.log',8000,'0',
-                      python='fixture-python',max_num_seqs=20,async_scheduling=False,
+                      python='fixture-python',max_num_seqs=capacity,async_scheduling=False,
                       compilation_config={'cudagraph_mode':'PIECEWISE'})
     server.start()
     argv,options=calls[0]
+    assert argv[argv.index('--max-num-seqs')+1]==str(capacity)
     assert '--no-async-scheduling' in argv
     assert json.loads(argv[argv.index('--compilation-config')+1])=={'cudagraph_mode':'PIECEWISE'}
     assert options['env']['VLLM_ENGINE_READY_TIMEOUT_S']=='-1'

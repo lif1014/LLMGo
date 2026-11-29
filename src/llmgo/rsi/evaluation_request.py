@@ -20,7 +20,7 @@ def level_number(value):
 
 
 def request_evaluation(workspace, *, level=None, full_panel=False, track="player",
-                       proposal="proposal.json", hypothesis=None, batch_index=None, gpus=8):
+                       proposal="proposal.json", hypothesis=None, batch_index=None, gpus=1):
     if (level is None and not full_panel) or (level is not None and full_panel):
         raise ValueError("Specify exactly one of level or full_panel")
     if level is not None and (type(level) not in (int,float) or level not in LEVELS):
@@ -61,7 +61,7 @@ def main(argv=None):
     parser.add_argument("--proposal",default="proposal.json")
     parser.add_argument("--hypothesis")
     parser.add_argument("--batch-index",type=int)
-    parser.add_argument("--gpus",type=int,default=8,help="Parallel Qwen replicas, 1-8; default 8")
+    parser.add_argument("--gpus",type=int,default=1,help="Requested allocation; mainline L2/L3 validation uses 1 GPU")
     args = parser.parse_args(argv)
     try:
         result = request_evaluation(Path.cwd(),level=args.level,full_panel=args.full_panel,

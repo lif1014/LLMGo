@@ -128,7 +128,7 @@ def research_instructions(site):
         '首次提交 L2 導向訓練。每輪交付選樣程式／查詢（或沿用資料的記錄）、ID清單、分類統計及基於勝率變化的假設。'
         '沒有詳細敗局證據，不得聲稱看過走法或已定位戰術錯誤。無需 random seed 或算力預算比較。'
         '訓練入口 scripts/run_grpo.py，使用 configs/grpo/default.json 的實驗副本。'
-        '初始與每5 GRPO step 驗證 L2/L3各40局、各白黑20局、300半步、五次重複判和；評測協議固定不可修改。'
+        '初始與每5 GRPO step 驗證 L2/L3各40局、各白黑20局、300半步、五次重複判和；驗證僅用1卡1個vLLM副本、max_num_seqs=80，共80局並發；評測協議固定不可修改。'
         '每次完整驗證後選 continue/replan/finish；continue 保留配方及原生 optimizer/RNG/dataloader，'
         '修改方案用 replan；finish 選一個已評測 checkpoint。審查無固定截止時間。'
         '提案檢查請執行 context.proposal_check_command（Controller 提供的正式工具），不要為了修舊副本校驗器修改研究程式。'

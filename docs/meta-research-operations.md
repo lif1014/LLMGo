@@ -107,7 +107,7 @@ L2、L2.5、L3 都已獲准作開發驗證；本階段先提交L2導向RL訓練�
 首次RL訓練後，例如你判斷需要 L2.5：
 
 ```bash
-"$CONTROL_PY" scripts/request_evaluation.py --level L2.5 --gpus 4 \
+"$CONTROL_PY" scripts/request_evaluation.py --level L2.5 --gpus 1 \
   --hypothesis '填入你基於當前敗局提出的具體診斷假設'
 ```
 

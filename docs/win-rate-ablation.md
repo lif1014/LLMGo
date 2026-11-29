@@ -82,3 +82,6 @@ bash "$CLEAN/scripts/start_rsi.sh" \
 沿用現有網頁 https://cybertron.modelbest.co/beijing/job/1440760/expose/rsi ，在研究選單切換 campaign。
 研究記錄在 `var/campaigns/chess-grpo-deepseek-win-rates-20261128`，訓練在對應 `var/runs`，
 每輪輸入快照在自己的 workspace/reviews 中。只發布 live 並不熱改現有 Controller 或凍結任務。
+
+
+2026-11-29 驗證排程：後續採用新版受保護快照的 L2/L3 各40局驗證固定只用1卡、1個 TP=1 vLLM，max_num_seqs=80，總並發最多80局。GRPO訓練卡數與rollout設定不改；訓練內驗證仍保留原allocation。舊凍結任務不熱更新，保留原排程與歷史回執。

@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -26,9 +28,11 @@ def metric(root, name, level, wins):
 def campaign(tmp_path, mode='win_rates_only'):
     repo=tmp_path/'repo';(repo/'scripts').mkdir(parents=True)
     (repo/'scripts/example.py').write_text('# fixture\n')
+    (repo/'scripts/check_research_proposal.py').write_text("raise RuntimeError('Old checker must not run')\n")
     site={'user_root':str(tmp_path),'repo':str(repo),'campaign_root':str(tmp_path/'campaigns'),
           'worktree_root':str(tmp_path/'workspaces'),'base_model':str(tmp_path/'base'),
           'engine':'fixture','gpu_count':8,'resource_pool':'model-autosft','priority':'NORMAL',
+          'control_python':sys.executable,
           'feedback_mode':mode,'dataset_access':'full_and_preselected'}
     c=Controller.create(site,'ablation');c.state['phase']='PLANNING'
     c.state['baseline']=[metric(tmp_path,'base2',2,0),metric(tmp_path,'base3',3,0)]
@@ -87,8 +91,9 @@ def test_full_context_keeps_legacy_behavior_and_does_not_publish_projection(tmp_
     assert context['state']['evidence_root']==str(c.root)
 
 
-def test_review_delivers_safe_identity_but_commits_against_original_request(tmp_path,monkeypatch):
+def test_review_delivers_safe_identity_but_commits_against_original_request(tmp_path):
     from llmgo.rsi.training_review import publish, request, decision
+    from llmgo.rsi.meta_protocol import ResearchHandshake
     c=campaign(tmp_path);path,points=curve(c,tmp_path/'train')
     source=c.state['working']['source']
     manifest=tmp_path/'train/manifest.json';output=tmp_path/'train/output'
@@ -108,11 +113,20 @@ def test_review_delivers_safe_identity_but_commits_against_original_request(tmp_
     assert 'request.json' not in encoded and 'checkpoint' not in context['training_review']['payload']
     atomic_json(ws/'proposal.json',{'training_review':{'request_id':request(review)['request_id'],
         'action':'continue','selected_step':5,'reason':'L2 win rate increased'}})
-    monkeypatch.setattr(c,'_validate_phase1_workspace',lambda ws:None)
+    atomic_json(ws/'skills.json',[])
+    check=context['proposal_check_command']
+    assert Path(check[1])!=ws/'scripts/check_research_proposal.py'
+    # Reproduce the real handoff, not only Controller's internal commit method.
+    completed=subprocess.run(check,capture_output=True,text=True)
+    assert completed.returncode==0,completed.stderr
+    handshake=ResearchHandshake(c.root,ws,'f'*64);handshake.publish()
+    answer={'status':'ready','summary':'Continue after L2 improvement','proposal_path':str(ws/'proposal.json')}
+    handshake.commit(answer);assert handshake.read()==answer
     c.finish_training_review({'proposal_path':str(ws/'proposal.json')})
     assert decision(review)['action']=='continue'
     assert read_json(review)['payload']==payload
     assert read_json(ws/'validation-feedback.json')==context['validation_feedback']
+    assert Path(check[1]).is_file()
 
 
 def test_ablation_contract_and_prompts_have_no_instruction_to_read_games():
@@ -153,5 +167,6 @@ def test_clean_prepare_exposes_train_only_and_keeps_legacy_default(tmp_path):
     for p in [target/'AGENTS.md',*target.glob('.agents/skills/*/SKILL.md')]:
         text=p.read_text();assert 'win_rates_only' in text and 'model-autosft/NORMAL' in text
         assert '逐手检查输棋' not in text and '必须阅读学生败局' not in text
+    assert (target/'docs/qwen38-meta.md').read_text()==(target/'README.md').read_text()
     assert list((tmp_path/'fresh-api-home').iterdir())==[tmp_path/'fresh-api-home/config.toml']
     assert (tmp_path/'fresh-api-home/config.toml').stat().st_mode & 0o777 == 0o600

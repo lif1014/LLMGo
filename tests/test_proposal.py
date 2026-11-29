@@ -62,3 +62,33 @@ def test_review_context_rejects_empty_or_wrong_decision_before_handoff(tmp_path)
         assert not h.result_path.exists()
     atomic_json(p,{'training_review':{'request_id':review['request_id'],'action':'continue','reason':'Valid review','selected_step':5}})
     h.commit(answer);assert h.read()==answer
+
+
+def test_projected_review_handoff_is_opt_in_and_raw_commit_stays_pinned(tmp_path):
+    from llmgo.rsi.contracts import atomic_json, file_hash, read_json
+    from llmgo.rsi.feedback import review_view
+    from llmgo.rsi.training_review import publish, request, commit
+    receipt=tmp_path/'checkpoint.json';atomic_json(receipt,{'step':5})
+    metrics=tmp_path/'metrics.json';atomic_json(metrics,{'private_games':'not supplied'})
+    original=publish(tmp_path/'raw-review',{'campaign_id':'demo','job_id':'j000002',
+        'step':5,'max_steps':150,'available_steps':[0,5],'model_path':'/model/step-5',
+        'checkpoint':{'path':str(receipt),'sha256':file_hash(receipt)},
+        'evaluations':[{'path':str(metrics),'sha256':file_hash(metrics)}]})
+    projected=review_view(request(original))
+    ws=tmp_path/'review';ws.mkdir();proposal=ws/'proposal.json'
+    choice={'request_id':projected['request_id'],'action':'continue','reason':'L2 win rate improved','selected_step':5}
+    atomic_json(proposal,{'training_review':choice})
+    context={'training_review':projected}
+    atomic_json(ws/'context.json',context)
+    h=ResearchHandshake(tmp_path/'campaign',ws,'e'*64);h.publish()
+    answer={'status':'ready','summary':'continue using scalar evidence','proposal_path':str(proposal)}
+    # A normal/full request cannot silently bypass its original digest check.
+    with pytest.raises(ValueError,match='Corrupt training review'):h.commit(answer)
+    atomic_json(ws/'context.json',{**context,'feedback_mode':'win_rates_only'})
+    h.commit(answer);assert h.read()==answer
+    for bad in [dict(choice,request_id='wrong'),dict(choice,selected_step=6),dict(choice,action='bad')]:
+        atomic_json(proposal,{'training_review':bad})
+        with pytest.raises(ValueError):h.commit(answer)
+    # Local checking needs no raw artifact; final Controller/Worker commit does.
+    atomic_json(metrics,{'changed':True})
+    with pytest.raises(ValueError,match='evidence changed'):commit(original,choice)

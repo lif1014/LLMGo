@@ -76,9 +76,8 @@ Full operator/Web evidence remains on disk; do not open it as the Meta-Agent.
     for name in ('README.md','AGENTS.md','docs/phase1-rl-scope.md',
                  'docs/meta-workspace-agents.md','docs/meta-research-operations.md',
                  'docs/rsi-operations.md','docs/grpo-pipeline.md','docs/clean-grpo-pipeline.md',
-                 'docs/training-reviews.md','docs/lichess-data.md','docs/meta-execution.md'):
+                 'docs/training-reviews.md','docs/lichess-data.md','docs/meta-execution.md','docs/qwen38-meta.md'):
         (target/name).write_text(contract)
-    (target/'docs/qwen38-meta.md').unlink(missing_ok=True)
     for path in (target/'.agents/skills').glob('*/SKILL.md'):
         name = path.parent.name
         path.write_text(f'---\nname: {name}\ndescription: Follow this study-specific scalar-feedback RL contract.\n---\n\n'+contract)

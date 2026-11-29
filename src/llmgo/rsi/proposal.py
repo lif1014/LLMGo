@@ -34,13 +34,14 @@ def validate_workspace_proposal(workspace, proposal, *, require_training=False):
     """Use the actual request context, so a review cannot pass as an empty study."""
     from pathlib import Path
     from .contracts import read_json
-    from .training_review import validate_choice
+    from .training_review import validate_choice, validate_projected_choice
     path = Path(workspace)/'context.json'
     context = read_json(path) if path.is_file() else {}
     if 'training_review' in context:
         if not isinstance(proposal, dict):
             raise ValueError('Review proposal must contain training_review')
-        validate_choice(context['training_review'], proposal.get('training_review'))
+        check = validate_projected_choice if context.get('feedback_mode') == 'win_rates_only' else validate_choice
+        check(context['training_review'], proposal.get('training_review'))
         return proposal
     if isinstance(proposal, dict) and 'training_review' in proposal:
         raise ValueError('training_review requires the current workspace review context')

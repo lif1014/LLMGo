@@ -38,6 +38,21 @@ checkpoint與審查決策流程均不變。原始 request/checkpoint/metrics 的
 另行學生診斷推論或其他研究繞過回饋範圍。完整棋譜、指標、Memory 與訓練日誌仍保存給操作員，
 網頁照常查看。DeepSeek 最終測試不回流 Meta。
 
+## 審查工具與相容性
+
+精簡審查保留原 request_id，但移除 checkpoint／評測引用，因此不可拿精簡 payload
+重算完整 request 的 digest。只在 feedback_mode=win_rates_only 的本地提案檢查中驗證
+決策欄位；正式 Controller／Worker commit 仍核對原始 request、checkpoint 與 metrics SHA。
+其他研究的完整 request 校驗維持原樣。
+
+每個新研究／審查 context 提供 proposal_check_command，指向目前 Controller 的正式校驗工具。
+舊候選副本可保持原封不動，也能用此接口完成交接。Meta 不應為修舊校驗器而修改審查副本的程式；
+continue 仍必須保留全部訓練程式與配方。框架維護不會自動改動已凍結的候選或 GPU Worker。
+
+若已有明確 ready/continue 交接因框架修補被拒絕，操作員需先核對原交接綁定、保留原結果與修補備份，
+僅還原已確認的框架修補，然後用原決策走正常 Controller commit；不能放寬 continue 或偽造新 Agent 決策。
+GPU Worker 仍活著時不用重啟或重提，正常 decision/ack 即可接續；已退出的 Controller 需恢復監控。
+
 ## 準備與啟動
 
 在遠端自己的0GPU devspace執行；準備僅做一次，已有目錄不覆寫。

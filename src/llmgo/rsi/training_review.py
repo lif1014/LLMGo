@@ -50,8 +50,21 @@ def validate_choice(current, value):
     """
     if current['request_id'] != digest(current['payload']):
         raise ValueError('Corrupt training review')
-    p = current['payload']
-    if (not isinstance(value,dict) or value.get('request_id') != current['request_id']
+    return _validate_decision(current['payload'], current['request_id'], value)
+
+
+def validate_projected_choice(current, value):
+    """Local proposal check for an explicitly scalar-only workspace.
+
+    The projected payload intentionally cannot reproduce the full request hash.
+    Controller/Worker still use validate(path, value) against the original
+    request and its pinned checkpoint/metrics before committing any decision.
+    """
+    return _validate_decision(current['payload'], current['request_id'], value)
+
+
+def _validate_decision(p, request_id, value):
+    if (not isinstance(value,dict) or value.get('request_id') != request_id
             or value.get('action') not in ACTIONS
             or not isinstance(value.get('reason'),str) or not value['reason'].strip()):
         raise ValueError('Decision requires this request ID, action and reason')
@@ -63,7 +76,7 @@ def validate_choice(current, value):
         raise ValueError('Select an evaluated checkpoint')
     if action == 'continue' and step != p['step']:
         raise ValueError('Continue resumes the current optimizer checkpoint')
-    return {'request_id':current['request_id'],'action':action,'reason':value['reason'],
+    return {'request_id':request_id,'action':action,'reason':value['reason'],
             'selected_step':step}
 
 

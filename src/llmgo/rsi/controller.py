@@ -353,7 +353,8 @@ class Controller:
     def _publish_feedback(self, workspace):
         from .feedback import publish_context, win_rates_only
         if win_rates_only(self.site):
-            publish_context(workspace, read_json(Path(workspace)/'context.json'))
+            context = publish_context(workspace, read_json(Path(workspace)/'context.json'), site=self.site)
+            atomic_json(Path(workspace)/'context.json', context)
 
     def training_review(self,job):
         """Observe the shared disk, never issue a scheduler poll to find a review."""
@@ -378,7 +379,7 @@ class Controller:
         if win_rates_only(self.site):
             context = self.research_context(review=review)
             context['training_review'] = review_view(review)
-            publish_context(workspace, context)
+            publish_context(workspace, context, site=self.site)
         else:
             context = {'campaign':self.research_context(review=review),'training_review':review,
                 'curve':read_json(p['curve_path'])}

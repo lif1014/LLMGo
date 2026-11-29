@@ -97,8 +97,12 @@ def review_view(review):
         'job_id', 'campaign_id', 'step', 'max_steps', 'available_steps', 'model_path')}}
 
 
-def publish_context(workspace, context):
+def publish_context(workspace, context, *, site=None):
     """Save exactly the scalar input delivered for this research/review boundary."""
+    if site is not None:
+        from .contracts import REPO
+        context['proposal_check_command'] = [site.get('control_python', '/user/lyh4170/venvs/llmgo-rsi-control-20261022/bin/python'),
+            str(REPO/'scripts/check_research_proposal.py'), '--proposal', str(Path(workspace)/'proposal.json')]
     path = Path(workspace) / 'validation-feedback.json'
     atomic_json(path, context['validation_feedback'])
     return context
@@ -127,6 +131,8 @@ def research_instructions(site):
         '初始與每5 GRPO step 驗證 L2/L3各40局、各白黑20局、300半步、五次重複判和；評測協議固定不可修改。'
         '每次完整驗證後選 continue/replan/finish；continue 保留配方及原生 optimizer/RNG/dataloader，'
         '修改方案用 replan；finish 選一個已評測 checkpoint。審查無固定截止時間。'
+        '提案檢查請執行 context.proposal_check_command（Controller 提供的正式工具），不要為了修舊副本校驗器修改研究程式。'
+        'continue 時不需修改任何程式或配方；交接問題先用正式工具核對，不能把框架修補混入 continue。'
         'DeepSeek non-thinking 對戰是使用者的最終測試，不作調參依據。'
         f"學生任務使用 beijing/{site['resource_pool']}/{site['priority']}，最多8GPU；獨立評測 NORMAL。"
         'DeepSeek Meta 使用 API，不申請推理 GPU。由 Controller/Executor 提交與監控，GPU排程600秒查詢。'
@@ -141,6 +147,6 @@ def turn_prompt(site, *, review=False):
         return opening + ('訓練已在安全 checkpoint 等待。只根據提供的 L2/L3 勝率歷史決定 continue/replan/finish；'
             '在 proposal.json.training_review 填 request_id、action、reason、selected_step。'
             '不得打開原始審查 request、曲線或棋譜。continue 不改配方；改方案用 replan。'
-            '使用本次 finish_research.py 交接 ready。')
+            '使用 context.proposal_check_command 檢查，再用本次 finish_research.py 交接 ready；不要修改副本校驗器。')
     return opening + ('根據 L2/L3 勝率變化選資料、reward 與 RL 超參，提出可執行訓練方案。'
         '禁止讀取詳細對戰回饋或其他研究。完成 proposal.json 與必要檢查後，使用本次 finish_research.py 交接 ready。')

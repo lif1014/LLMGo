@@ -8,7 +8,8 @@ import re
 import subprocess
 import sys
 
-SOURCE = Path(__file__).resolve().parents[1]
+SOURCE = Path(os.environ.get('LLMGO_GRPO_SOURCE_RELEASE', Path(__file__).resolve().parents[1]))
+FRAMEWORK = Path(__file__).resolve().parents[1]
 ROOT = Path(os.environ.get('LLMGO_ASSET_ROOT', '/user/lyh4170/LLMGo!'))
 
 
@@ -31,11 +32,13 @@ def main():
     cache = ROOT/'var/runtime'/(output.parent.name if output.name == 'grpo' else output.name)
     for name in ('flashinfer', 'inductor', 'torch-extensions', 'vllm'):
         (cache/name).mkdir(parents=True, exist_ok=True)
-    startup = SOURCE/'src/llmgo/training/rpc_startup'
+    startup = FRAMEWORK/'src/llmgo/training/rpc_startup'
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(startup),str(SOURCE/'src')]), TOKENIZERS_PARALLELISM='false',
                HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='offline',
                MAX_JOBS='4', FLASHINFER_NVCC_THREADS='1', TORCHINDUCTOR_COMPILE_THREADS='2',
                LLMGO_GRPO_UNLIMITED_RPC='1',
+               LLMGO_GRPO_STARTUP=str(startup),
+               LLMGO_GRPO_FRAMEWORK=str(FRAMEWORK),
                LLMGO_RUNTIME_ROOT=str(ROOT/'var/r'),
                FLASHINFER_WORKSPACE_BASE=str(cache/'flashinfer'),
                TORCHINDUCTOR_CACHE_DIR=str(cache/'inductor'),
@@ -43,10 +46,12 @@ def main():
                VLLM_CACHE_ROOT=str(cache/'vllm'))
     env.pop('VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS', None)
     with (output/'logs/train.log').open('a') as log:
-        completed = subprocess.run([args.python, '-B', str(SOURCE/'scripts/train_chess_r1.py'),
-                                    '--recipe', str(args.recipe), '--output', str(output)],
-                                   cwd=SOURCE, env=env, stdout=log, stderr=subprocess.STDOUT)
-    return completed.returncode
+        sys.path.insert(0, str(FRAMEWORK/'src'))
+        from llmgo.training.rollout_watchdog import run_with_recovery
+        return run_with_recovery(
+            [args.python, '-B', str(FRAMEWORK/'scripts/train_chess_r1.py'),
+             '--recipe', str(args.recipe), '--output', str(output)],
+            output=output, cwd=SOURCE, env=env, log=log)
 
 
 if __name__ == '__main__':

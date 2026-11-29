@@ -10,7 +10,7 @@ import sys
 import time
 import uuid
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'src'))
+sys.path.insert(0, str(Path(os.environ.get('LLMGO_GRPO_SOURCE_RELEASE', Path(__file__).resolve().parents[1]))/'src'))
 
 from llmgo.training.chess_r1_config import validate_recipe
 
@@ -31,7 +31,7 @@ def main():
             raise RuntimeError('Completed output belongs to another recipe')
         return
     from llmgo.training.chess_r1_resume import resume_plan
-    source_release = Path(__file__).resolve().parents[1]
+    source_release = Path(os.environ.get('LLMGO_GRPO_SOURCE_RELEASE', Path(__file__).resolve().parents[1]))
     resumed = resume_plan(a.output, r, source_release)
     os.environ.update(CHESS_R1_OUTPUT=str(a.output), WANDB_RUN_ID=r['run_id'],
                       TOKENIZERS_PARALLELISM='false', LLMGO_WAKE_CACHE_FLUSH='1')
@@ -64,7 +64,7 @@ def main():
         raise RuntimeError('Visible GPUs do not match this submitted job recipe')
     identity = {'recipe': r, 'gpu_names': [torch.cuda.get_device_name(i) for i in range(gpus)],
                                     'python': sys.executable, 'verl': verl.__version__,
-                                    'source_release': str(Path(__file__).resolve().parents[1]),
+                                    'source_release': str(source_release),
                                     'compile_environment': {k:os.environ.get(k) for k in
                                         ('MAX_JOBS','FLASHINFER_NVCC_THREADS','TORCHINDUCTOR_COMPILE_THREADS',
                                          'VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS','FLASHINFER_WORKSPACE_BASE')}}
@@ -81,7 +81,7 @@ def main():
         atomic(a.output/'vocabulary-gpu-acceptance.json', numerical_acceptance('cuda'))
         torch.cuda.empty_cache()
     progress('starting_original_270m')
-    source = str(Path(__file__).resolve().parents[1]/'src')
+    source = str(source_release/'src')
     oracle_env = dict(os.environ, CUDA_VISIBLE_DEVICES='', JAX_PLATFORMS='cpu', PYTHONPATH=source,
                       OMP_NUM_THREADS='8', XLA_PYTHON_CLIENT_PREALLOCATE='false')
     child = None
@@ -106,7 +106,10 @@ def main():
         env.update({k: os.environ[k] for k in ('CHESS_R1_RESUME_ATTEMPT', 'CHESS_R1_RESUME_STEP')})
         if 'CHESS_R1_SEGMENT_TARGET' in os.environ:
             env['CHESS_R1_SEGMENT_TARGET'] = str(segment_target)
-        env['PYTHONPATH'] = os.pathsep.join([str(Path(source)/'llmgo/training/rpc_startup'),source])
+        env['PYTHONPATH'] = os.pathsep.join([os.environ.get('LLMGO_GRPO_STARTUP', str(Path(source)/'llmgo/training/rpc_startup')), source])
+        for key in ('LLMGO_ROLLOUT_PROGRESS', 'LLMGO_GRPO_FRAMEWORK'):
+            if key in os.environ:
+                env[key] = os.environ[key]
         if 'LLMGO_GRPO_UNLIMITED_RPC' in os.environ:
             env['LLMGO_GRPO_UNLIMITED_RPC'] = os.environ['LLMGO_GRPO_UNLIMITED_RPC']
         for key in ('MAX_JOBS','FLASHINFER_NVCC_THREADS','TORCHINDUCTOR_COMPILE_THREADS',

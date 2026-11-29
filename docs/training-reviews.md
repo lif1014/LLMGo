@@ -59,3 +59,10 @@ L2/L3 正式學生推論請求預設不設客戶端時間期限（`timeout=None`
 每個驗證服務另設 `VLLM_ENGINE_READY_TIMEOUT_S=-1`，讓 vLLM 0.17 內部等待 EngineCore 的 ZeroMQ poll 無期限；不再只移除外層 readiness deadline 卻留下內層 600 秒限制。每卡一個 TP=1 副本沿用單程序 executor，沒有多卡 executor 的 execute-model RPC 期限。此設定只加到該次評測的服務子程序，不修改共享 vLLM 安裝或 GRPO 訓練環境。
 
 Meta 審查可使用原 API backend 或按需1GPU Qwen thinking backend；選池、kill無效與重試由普通Python管理，研究決策流程共用。詳見 [Meta execution](meta-execution.md)。學生原 allocation 在審查時仍保留，Meta卡另算；這次不改為跨任務釋放學生GPU。
+
+
+### Rollout 停滯恢復
+
+GRPO launcher 監控各 vLLM 程序的 pending、completed、輸出事件數與最後生成時間。當副本仍有 pending 請求且 900 秒沒有新輸出時，保存 `grpo/rollout-recovery/attempt-*/stall.json`，終止該 launcher 建立的訓練程序樹，從最近完整 native checkpoint 重新採樣並續訓，最多重試兩次。仍有輸出的長回答可繼續生成。原生 RPC 保持無時間上限。
+
+目前恢復單位是完整訓練程序，會重算最近 checkpoint 之後尚未保存的更新。每題完整 GRPO 組及截斷過濾由既有訓練邏輯處理。每次啟動使用獨立監控目錄，保留失敗證據。已有凍結研究須使用有回執的操作員恢復入口採用此修復。

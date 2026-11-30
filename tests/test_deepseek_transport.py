@@ -71,24 +71,35 @@ def test_308_without_location_retries_same_post_without_a_deadline(credentials, 
     assert sleeps == [2, 4]
 
 
-@pytest.mark.parametrize('status,attempts', [(308, 8), (429, 8), (401, 1)])
-def test_http_retry_exhaustion_is_explicit(credentials, monkeypatch, status, attempts):
+@pytest.mark.parametrize('status', [308, 429, 503])
+def test_transient_http_errors_survive_more_than_eight_attempts(credentials, monkeypatch, status):
     calls = []
     class Opener:
         def open(self, request, *, timeout):
             calls.append(timeout)
+            if len(calls) == 11:
+                return io.BytesIO(b'{"choices":[]}')
             raise urllib.error.HTTPError(request.full_url, status, 'fixture', {}, io.BytesIO())
     monkeypatch.setattr(client.urllib.request, 'build_opener', lambda *args:Opener())
     monkeypatch.setattr(client.time, 'sleep', lambda _:None)
-    with pytest.raises(RuntimeError, match=f'DeepSeek HTTP {status}'):
+    assert client.request([], 'fixture-request') == {'choices':[]}
+    assert len(calls) == 11 and all(timeout is None for timeout in calls)
+
+
+def test_authentication_error_is_not_retried(credentials, monkeypatch):
+    class Opener:
+        def open(self, request, *, timeout):
+            raise urllib.error.HTTPError(request.full_url, 401, 'fixture', {}, io.BytesIO())
+    monkeypatch.setattr(client.urllib.request, 'build_opener', lambda *args:Opener())
+    monkeypatch.setattr(client.time, 'sleep', lambda _:pytest.fail('Authentication error was retried'))
+    with pytest.raises(RuntimeError, match='DeepSeek HTTP 401'):
         client.request([], 'fixture-request')
-    assert len(calls) == attempts and all(timeout is None for timeout in calls)
 
 
 def test_redirect_does_not_forward_authorization_to_another_origin():
     request = urllib.request.Request('https://provider.test/v1/chat/completions',
         data=b'{}', headers={'Authorization':'Bearer fixture'}, method='POST')
-    with pytest.raises(urllib.error.HTTPError):
+    with pytest.raises(RuntimeError, match='another origin'):
         client.PostRedirectHandler().redirect_request(request, None, 308, 'redirect', {},
                                                       'https://another.test/v1/chat/completions')
 

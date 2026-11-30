@@ -260,7 +260,8 @@ def worker(batch, entry_id):
             raise ValueError('Model differs from prepared checkpoint')
         from .deepseek_final import run as evaluate
         result = evaluate(plan['model_path'],plan['candidate'],run/'final-test',
-                          inference_python=site['inference_python'],games=plan['games'],parallel_games=plan['parallel_games'])
+                          inference_python=site['inference_python'],games=plan['games'],parallel_games=plan['parallel_games'],
+                          resume_from=plan.get('resume_from'))
         atomic_json(run/'performance.json',performance(result['wins'],result['draws'],result['losses'],config['teacher_rating']))
         from .random_moves import write_report
         write_report(run/'final-test')

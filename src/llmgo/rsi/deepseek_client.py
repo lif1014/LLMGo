@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import http.client
+import itertools
 from pathlib import Path
 import time
 import urllib.error
@@ -15,7 +16,6 @@ from llmgo.training.chess_r1 import extract_answer
 
 DEFAULT_KEY = Path('/user/lyh4170/.config/llmgo/deepseek-api-key')
 DEFAULT_PROXY = 'http://whitelist-proxy.cybertron.svc.cluster.local:7891'
-REQUEST_ATTEMPTS = 8
 log = logging.getLogger(__name__)
 
 
@@ -28,7 +28,7 @@ class PostRedirectHandler(urllib.request.HTTPRedirectHandler):
                 p = urlsplit(url)
                 return p.scheme, p.hostname, p.port or (443 if p.scheme == 'https' else 80)
             if origin(req.full_url) != origin(newurl):
-                raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+                raise RuntimeError('DeepSeek redirected the completion POST to another origin')
             return urllib.request.Request(newurl, data=req.data,
                 headers=dict(req.header_items()), method='POST',
                 origin_req_host=req.origin_req_host, unverifiable=True)
@@ -54,22 +54,20 @@ def request(messages, request_id, timeout=None, max_tokens=16384):
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({'http': proxy, 'https': proxy} if proxy else {}),
         PostRedirectHandler())
-    for attempt in range(REQUEST_ATTEMPTS):
+    for attempt in itertools.count(1):
         try:
             with opener.open(req, timeout=timeout) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
             detail = error.read(400).decode(errors='replace')
-            if error.code not in (307, 308, 429, 500, 502, 503, 504) or attempt == REQUEST_ATTEMPTS - 1:
+            if error.code not in (307, 308, 429, 500, 502, 503, 504):
                 raise RuntimeError(f'DeepSeek HTTP {error.code}: {detail}') from error
-            log.warning('DeepSeek HTTP %s; retry %s/%s for %s',
-                        error.code, attempt + 1, REQUEST_ATTEMPTS - 1, request_id)
+            log.warning('DeepSeek HTTP %s; retry %s for %s',
+                        error.code, attempt, request_id)
         except (TimeoutError, urllib.error.URLError, http.client.HTTPException, ConnectionError) as error:
-            if attempt == REQUEST_ATTEMPTS - 1:
-                raise RuntimeError('DeepSeek network ' + type(error).__name__) from error
-            log.warning('DeepSeek %s; retry %s/%s for %s',
-                        type(error).__name__, attempt + 1, REQUEST_ATTEMPTS - 1, request_id)
-        time.sleep(min(30, 2 ** (attempt + 1)))
+            log.warning('DeepSeek %s; retry %s for %s',
+                        type(error).__name__, attempt, request_id)
+        time.sleep(min(30, 2 ** min(attempt, 5)))
 
 
 def extract_loose_answer(response, fen, *, finish_reason=None):

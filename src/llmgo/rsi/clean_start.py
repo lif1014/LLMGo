@@ -100,7 +100,7 @@ def prepare_api_home(site):
     os.chmod(config,0o600)
 
 
-def prepare(repo,target,site_path):
+def prepare(repo,target,site_path,*,student=None):
     repo,target=Path(repo),Path(target)
     if target.exists():raise FileExistsError('Clean start already exists; never overwrite a study')
     target.mkdir(parents=True)
@@ -113,6 +113,13 @@ def prepare(repo,target,site_path):
     (target/'configs/grpo').mkdir(parents=True);shutil.copy2(repo/'configs/grpo/default.json',target/'configs/grpo/default.json')
     site=read_json(site_path);site['repo']=str(target)
     site.setdefault('base_model',str(repo/'assets/models/Qwen3.5-4B'))
+    if student is not None:
+        site['base_model']=str(repo/'assets/models'/student)
+        site['student_model_name']=student
+        # A reusable site profile must not import another study's API sessions.
+        site['codex_home']=str(repo/'var/meta-homes'/target.name)
+        # Keep Codex's Unix-domain socket paths below the platform limit.
+        site['runtime_root']=str(repo/'var/runtime'/('study-'+digest(str(target.resolve()))[:12]))
     recipe=read_json(target/'configs/grpo/default.json')
     recipe['model_path']=site['base_model']
     atomic_json(target/'configs/grpo/default.json',recipe)

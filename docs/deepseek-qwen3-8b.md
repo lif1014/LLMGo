@@ -21,3 +21,37 @@ bash "$CLEAN/scripts/start_rsi.sh" \
 ```
 
 The existing dashboard lists the campaign after initialization. The shared asset model is read through the prepared source's `assets/models/Qwen3-8B` link.
+
+## Select the student for a new study
+
+The student is configurable independently of the Meta-Agent. `--student` accepts
+`Qwen3.5-4B` or `Qwen3-8B`. Without it, preparation uses the site's `base_model`
+and `student_model_name`, preserving existing launch commands. Both models are
+already stored under `assets/models/` on the remote filesystem.
+
+Run from the live repository, choose a new target and campaign name, and prepare:
+
+```bash
+cd '/user/lyh4170/LLMGo!'
+CONTROL_PY='/user/lyh4170/venvs/llmgo-rsi-control-20261022/bin/python'
+STUDENT='Qwen3.5-4B'  # Or Qwen3-8B
+STUDY="deepseek-${STUDENT}-new-20261201"
+CLEAN="/user/lyh4170/LLMGo!/var/clean-starts/$STUDY"
+
+"$CONTROL_PY" scripts/prepare_research.py \
+  --site configs/rsi/site.deepseek-qwen3-8b.json \
+  --student "$STUDENT" \
+  --target "$CLEAN"
+
+bash "$CLEAN/scripts/start_rsi.sh" \
+  --site "$CLEAN/configs/rsi/site.research.json" \
+  --campaign "$STUDY"
+```
+
+Explicit student selection sets the model path, serving name, default recipe,
+asset link and Meta-Agent instructions together. It also assigns a fresh
+`var/meta-homes/<target-name>` and a short study-specific runtime path. The target
+must be new; existing studies and their student checkpoint lineage are unchanged.
+The Meta-Agent, full game feedback, training resources and evaluation protocol
+remain those of the selected site profile. Switching students requires a new
+study, rather than changing a running campaign's initial checkpoint.

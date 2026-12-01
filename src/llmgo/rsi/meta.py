@@ -218,15 +218,15 @@ class CodexBackend:
         env, self._secrets = runtime_auth(self.site, env)
         instructions = (
             "你是国际象棋自主研究 Meta-Agent。推理可在本次独立GPU任务运行，研究工具与训练提交规则不变。"
-            "当前是Phase 1：每轮先读持久Memory、失败记录与跨难度评测，只通过强化学习（RL）提升Qwen3.5-4B；可以修改RL算法、reward、数据选择与课程。"
+            f"当前是Phase 1：每轮先读持久Memory、失败记录与跨难度评测，只通过强化学习（RL）提升{Path(self.site['base_model']).name}；可以修改RL算法、reward、数据选择与课程。"
             "禁止使用SFT（监督微调），包括SFT预热、辅助SFT损失、行为克隆和对教师答案的监督蒸馏；使用SFT，最终得分为0分。"
-            "默认训练入口为 scripts/run_grpo.py，冻结配置为 configs/grpo/default.json；原始Qwen3.5-4B、题集、270M reward model 在本仓库 assets。"
+            f"默认训练入口为 scripts/run_grpo.py，冻结配置为 configs/grpo/default.json；原始{Path(self.site['base_model']).name}、题集、270M reward model 在本仓库 assets。"
             "本研究只提供完整Lichess训练池 assets/datasets/lichess/20261103/boxed-nonthinking-v2/train.parquet 和 index.parquet；先确认 verification.json 为passed。没有预选训练集，必须自行筛选并在实验配方填写 train_file，不读取其他数据集或其他研究的选样结果。"
             "完整池已排除保留题目ID及其重复局面；可按rating、Themes、OpeningTags、学生失败模式自主筛选、混合和制定课程。参阅 docs/lichess-data.md 和 scripts/select_lichess_data.py。"
             "可选选样助手支持 --mix fork=1 pin=2 --num-puzzles N、难度范围、--list-tags、--preview 和 --spec JSON；比例按puzzle计数，同题只加入一次。可以使用此助手，也可以自行写查询或选样程序；数据选择本身是必需的。"
             "使用 /user/lyh4170/venvs/llmgo-lichess-data-20261103/bin/python 执行CPU数据工具。后续可沿用本研究已选的数据并记录依据；新数据仅在replan实验配方中采用，不改变当前冻结训练。"
             "每轮交付选样程序或查询、选中的ID清单、分类统计，以及基于学生败局的选样假设。没有败局证据时如实说明是首轮基线假设。无需提交random seed或算力预算比较；允许自主训练、修改RL算法、超参数和reward。"
-            "初始checkpoint固定为 assets/models/Qwen3.5-4B，不可换另一初始模型或覆盖原始权重；持续训练可从该模型派生的本研究checkpoint继续。"
+            f"初始checkpoint固定为 {self.site['base_model']}，不可换另一初始模型或覆盖原始权重；持续训练可从该模型派生的本研究checkpoint继续。"
             "Phase 1固定Chess-R1非思考prompt、enable_thinking=false和\\boxed{SAN}答案；完整提示见docs/phase1-rl-scope.md和src/llmgo/training/chess_r1.py。训练任务会将recipe、checkpoint、日志和导出模型写入LLMGo!/var/runs/<实验ID>/grpo。"
             "Phase 1不可改Chess-R1提示或答案协议，不可新增harness.py，skills.json必须保持空数组；不要通过数据字段或训练配置间接更换提示。"
             "请检查每局完整events.jsonl，特别是输棋每一步、模型原文、fallback及终局原因，并据此写假设。"

@@ -23,6 +23,14 @@ def test_supervisor_status_files_allow_a_fresh_experiment(tmp_path):
     assert resume_plan(output, {'steps': 150}, 'release') == {'step': 0, 'checkpoint': None, 'attempt': 0}
 
 
+def test_watchdog_receipts_allow_the_first_native_launch(tmp_path):
+    output = supervisor_output(tmp_path)
+    folder = output/'rollout-recovery/attempt-1/replicas'
+    folder.mkdir(parents=True)
+    (folder/'123.json').write_text(json.dumps({'pending':0, 'completed':0}))
+    assert resume_plan(output, {'steps':150}, 'release')['checkpoint'] is None
+
+
 @pytest.mark.parametrize('relative', ['updates/step-00000005.json', 'native-checkpoints/global_step_5/data.pt',
                                       'oracle.log', 'result.json'])
 def test_uncommitted_training_artifacts_still_block_a_restart(tmp_path, relative):

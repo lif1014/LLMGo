@@ -249,7 +249,7 @@ def evaluate_many(payloads):
                 or any(p[k]!=first['protocol'][k] for k in decode_keys)):
             raise ValueError('Shared evaluations require the same model, source, resources and decoding protocol')
         baseline=payload.get('role')=='baseline' and p.get('purpose')=='baseline'
-        validate_protocol(p,baseline=baseline)
+        validate_protocol(p,baseline=baseline,model_name=first['site'].get('student_model_name','Qwen3.5-4B'))
         seeds=payload['seed_schedule']
         if (not isinstance(seeds,list) or len(seeds)!=p['games']//2
                 or any(type(seed) is not int for seed in seeds) or len(set(seeds))!=len(seeds)):

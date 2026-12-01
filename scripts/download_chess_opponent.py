@@ -47,29 +47,30 @@ def download_range(url,partial,start,end,*,opener,attempts=8):
     raise RuntimeError('Incomplete range after retries: '+partial.name)
 
 
-def main():
+def main(*, model_id=MODEL_ID, revision=REVISION, target_name='Qwen3-8B-Chess',
+         run_id='qwen3-chess-download-20261106'):
     root=Path('/user/lyh4170/LLMGo!')
-    target=root/'assets/models/Qwen3-8B-Chess'
-    output=root/'var/runs/qwen3-chess-download-20261106'
+    target=root/'assets/models'/target_name
+    output=root/'var/runs'/run_id
     output.mkdir(parents=True,exist_ok=True)
     target.mkdir(parents=True,exist_ok=True)
-    receipt=target.parent/'Qwen3-8B-Chess.download.json'
+    receipt=target.parent/(target_name+'.download.json')
     if receipt.is_file():
         old=json.loads(receipt.read_text())
-        if old['revision']==REVISION and old['model_identity']==model_identity(target):
+        if old['revision']==revision and old['model_identity']==model_identity(target):
             atomic_json(output/'progress.json',{**old,'stage':'completed','updated':utc()})
             return
         raise RuntimeError('Existing downloaded model differs; preserve for review')
     proxy='http://whitelist-proxy.cybertron.svc.cluster.local:7891'
     def opener():
         return urllib.request.build_opener(urllib.request.ProxyHandler({'https':proxy,'http':proxy}))
-    with opener().open(ENDPOINT+'/api/models/'+MODEL_ID+'/revision/'+REVISION+'?blobs=true',timeout=60) as response:
+    with opener().open(ENDPOINT+'/api/models/'+model_id+'/revision/'+revision+'?blobs=true',timeout=60) as response:
         metadata=json.load(response)
-    if metadata['sha']!=REVISION:raise ValueError('Mirror resolved another revision')
+    if metadata['sha']!=revision:raise ValueError('Mirror resolved another revision')
     siblings=[row for row in metadata['siblings'] if not row['rfilename'].startswith('.')]
     atomic_json(output/'metadata.json',metadata)
-    parts=root/'assets/models/.Qwen3-8B-Chess-parts';parts.mkdir(exist_ok=True)
-    state={'stage':'downloading','repo_id':MODEL_ID,'revision':REVISION,'endpoint':ENDPOINT,
+    parts=root/'assets/models'/('.'+target_name+'-parts');parts.mkdir(exist_ok=True)
+    state={'stage':'downloading','repo_id':model_id,'revision':revision,'endpoint':ENDPOINT,
            'model_path':str(target),'started':utc(),'files':{}}
     lock=threading.Lock()
     def publish():
@@ -95,7 +96,7 @@ def main():
                     offset=partial.stat().st_size if partial.exists() else 0
                     headers={'User-Agent':'LLMGo-opponent-download/1.0'}
                     if offset:headers['Range']='bytes='+str(offset)+'-'
-                    url=ENDPOINT+'/'+MODEL_ID+'/resolve/'+REVISION+'/'+urllib.parse.quote(name)+'?download=true'
+                    url=ENDPOINT+'/'+model_id+'/resolve/'+revision+'/'+urllib.parse.quote(name)+'?download=true'
                     request=urllib.request.Request(url,headers=headers)
                     with opener().open(request,timeout=120) as response:
                         append=offset>0 and response.status==206
@@ -129,7 +130,7 @@ def main():
             ranges=[]
             for lo in range(offset,size,64*1024*1024):
                 hi=min(size-1,lo+64*1024*1024-1);part=parts/f'{name}.{lo}-{hi}.part'
-                ranges.append(part);requests.append((ENDPOINT+'/'+MODEL_ID+'/resolve/'+REVISION+'/'+name,part,lo,hi))
+                ranges.append(part);requests.append((ENDPOINT+'/'+model_id+'/resolve/'+revision+'/'+name,part,lo,hi))
             shards.append((row,prefix,ranges))
         errors=[]
         with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
@@ -159,7 +160,7 @@ def main():
         state.update(stage='completed',model_identity=model_identity(target),finished=utc())
         atomic_json(receipt,state);publish()
         atomic_json(output/'result.json',state)
-        print(json.dumps({'stage':'completed','model_path':str(target),'revision':REVISION,
+        print(json.dumps({'stage':'completed','model_path':str(target),'revision':revision,
                           'downloaded_bytes':state['downloaded_bytes']}),flush=True)
     except BaseException as error:
         state.update(stage='failed',error_type=type(error).__name__,error=str(error));publish()

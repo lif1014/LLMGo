@@ -39,7 +39,7 @@ def latest_complete_checkpoint(output, gpus):
 
 # The supervisor writes progress before the first training process starts.
 # These files contain no model, optimizer, dataloader or generated samples.
-FRESH_OUTPUT_FILES = {'run.lock', 'recipe.json', 'logs', 'progress.json'}
+FRESH_OUTPUT_FILES = {'run.lock', 'recipe.json', 'logs', 'progress.json', 'rollout-recovery'}
 
 
 def resume_plan(output, recipe, source_release):

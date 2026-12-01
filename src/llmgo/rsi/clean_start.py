@@ -11,7 +11,11 @@ POOL=Path('assets/datasets/lichess/20261103/boxed-nonthinking-v2')
 
 def prepare_assets(repo,target,site):
     """Expose initial models, reward dependencies and the training-only pool."""
-    for relative in ('assets/models/Qwen3.5-4B','assets/models/searchless-270M',
+    student=Path(site['base_model'])
+    student_link=target/'assets/models'/student.name
+    student_link.parent.mkdir(parents=True,exist_ok=True)
+    student_link.symlink_to(student,target_is_directory=True)
+    for relative in ('assets/models/searchless-270M',
                      'assets/engines','assets/vendor/Chess-R1-830c0597'):
         link=target/relative;link.parent.mkdir(parents=True,exist_ok=True)
         link.symlink_to(repo/relative,target_is_directory=True)
@@ -108,6 +112,10 @@ def prepare(repo,target,site_path):
     for path in repo.glob('requirements*.txt'):shutil.copy2(path,target/path.name)
     (target/'configs/grpo').mkdir(parents=True);shutil.copy2(repo/'configs/grpo/default.json',target/'configs/grpo/default.json')
     site=read_json(site_path);site['repo']=str(target)
+    site.setdefault('base_model',str(repo/'assets/models/Qwen3.5-4B'))
+    recipe=read_json(target/'configs/grpo/default.json')
+    recipe['model_path']=site['base_model']
+    atomic_json(target/'configs/grpo/default.json',recipe)
     atomic_json(target/'configs/rsi/site.research.json',site)
     atomic_json(target/'configs/rsi/site.qwen-meta.json',site)
     atomic_json(target/'configs/rsi/site.qwen38-meta.json',site)
@@ -115,13 +123,14 @@ def prepare(repo,target,site_path):
     atomic_json(target/'configs/rsi/site.beijing.json',site)
     docs=target/'docs';docs.mkdir()
     for name in DOCS:shutil.copy2(repo/'docs'/name,docs/name)
-    scope='''# Phase 1 research contract
+    student_name=Path(site['base_model']).name
+    scope=f'''# Phase 1 research contract
 
-Start from assets/models/Qwen3.5-4B. This is a new study with no imported findings,
+Start from assets/models/{student_name}. This is a new study with no imported findings,
 trained checkpoints, Memory, sessions, historical scores or teacher answers.
 Use RL only; no SFT. You may change RL/reward/hyperparameters/data selection.
 Student uses the fixed Chess-R1 prompt and non-thinking; harness absent, skills.json=[].
-Meta uses the model in the site profile with thinking and Codex tools in an on-demand one-GPU task.
+Meta uses {site.get('meta_model')} with thinking through {site.get('meta_execution','api')} and Codex tools.
 Read all moves of losing games before forming the next hypothesis.
 The only supplied data source is assets/datasets/lichess/20261103/boxed-nonthinking-v2.
 Inspect verification.json and index.parquet, then independently select training data.
@@ -146,6 +155,12 @@ All artifacts stay in this study's campaign/workspace/run paths. Do not read oth
     from .feedback import win_rates_only
     if win_rates_only(site):
         prepare_feedback_docs(target,site)
+    if student_name!='Qwen3.5-4B':
+        for folder in (docs,target/'.agents'):
+            for path in folder.rglob('*.md'):
+                path.write_text(path.read_text().replace('Qwen3.5-4B',student_name))
+        for path in (target/'README.md',target/'AGENTS.md'):
+            path.write_text(path.read_text().replace('Qwen3.5-4B',student_name))
     prepare_api_home(site)
     # Keep artifact locations compatible with the existing dashboard and Executor.
     # This is routing, not a read-isolation boundary.

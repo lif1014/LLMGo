@@ -46,7 +46,7 @@ def main(argv=None):
                 "job_id":f"probe-{track}-L{level}", "candidate_id":candidate["sha256"][:12], "track":track,
                 "output":str(folder), "model_path":str(Path(args.model_path).resolve()),
                 "expected_model_sha256":identity["sha256"], "skills_path":str(cards) if cards.is_file() else None, "skills_sha256":file_hash(cards) if cards.is_file() else None,
-                "protocol":protocol(spec, site["engine"]), "engine_identity":engine_identity(site["engine"],spec),
+                "protocol":protocol(spec, site["engine"],model_name=site.get('student_model_name','Qwen3.5-4B')), "engine_identity":engine_identity(site["engine"],spec),
                 "seed_schedule":[10000*int(level*10)+100*args.batch_index+i for i in range(10)],
                 "comparison_id":f"validation20:L{level}:b{args.batch_index}"}
             folder.mkdir()

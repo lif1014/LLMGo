@@ -132,3 +132,6 @@ Meta 推理使用 model-autosft／NORMAL，或 model-new、model-claw-tool、mod
 2026-11-27：GRPO 的 vLLM `execute_model`／`sample_tokens` RPC 改為無期限等待，
 取代訓練入口原來的1800秒設定；訓練程序、Ray 與 spawned EngineCore 共用
 專用 startup hook，生效值寫入 `grpo/rpc-timeout.json`。詳見 `docs/rsi-operations.md`。
+
+
+Qwen3-8B 學生的新研究可使用 `configs/rsi/site.deepseek-qwen3-8b.json`，由 DeepSeek thinking Meta-Agent 讀取完整棋譜與敗局回饋。準備與啟動方式見 [Qwen3-8B 研究說明](docs/deepseek-qwen3-8b.md)。

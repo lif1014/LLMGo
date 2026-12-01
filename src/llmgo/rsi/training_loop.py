@@ -130,7 +130,8 @@ class TrainingLoop:
             out.mkdir(parents=True,exist_ok=True)
             payload={**self.p,'kind':'evaluate','role':'training_validation','output':str(out),
                 'candidate_id':self.p['candidate_id'], 'track':'player','model_path':model,
-                'expected_model_sha256':identity['sha256'],'protocol':protocol(spec,self.site['engine'],games=VALIDATION_GAMES),
+                'expected_model_sha256':identity['sha256'],'protocol':protocol(spec,self.site['engine'],games=VALIDATION_GAMES,
+                    model_name=self.site.get('student_model_name','Qwen3.5-4B')),
                 'engine_identity':engine,'seed_schedule':[10000*int(level*10)+i for i in range(VALIDATION_GAMES//2)],
                 'comparison_id':f'validation{VALIDATION_GAMES}:L{level}:b0', 'reference_source':self.p['candidate_source']}
             if self.site.get('eval_shared_levels'):

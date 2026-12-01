@@ -121,7 +121,7 @@ def research_instructions(site):
         '訓練指標／正常日誌、網頁 API 或其他研究；也不可自行執行學生診斷推論來取得額外回饋。'
         '資料集中的題目、標籤和答案，以及正常 RL reward 計算仍然允許。'
         + data +
-        '初始 Student 固定為 assets/models/Qwen3.5-4B，可從本研究派生 checkpoint 繼續。'
+        f"初始 Student 固定為 {site.get('base_model','assets/models/Qwen3.5-4B')}，可從本研究派生 checkpoint 繼續。"
         '僅允許 RL；可改資料、reward、超參及 RL 策略。禁止 SFT、行為克隆與監督蒸餾，違反則零分。'
         'Student 使用原 Chess-R1 prompt、non-thinking 與最後一個 boxed SAN 答案協議；不可改 prompt、'
         '新增 harness.py 或 skills，skills.json 保持空陣列。'

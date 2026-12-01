@@ -158,7 +158,8 @@ VALIDATION_GPU_COUNT = 1
 VALIDATION_VLLM_MAX_NUM_SEQS = 80
 
 
-def protocol(opponent: dict, engine: str, seed: int = 0, *, baseline=False, games=None) -> dict:
+def protocol(opponent: dict, engine: str, seed: int = 0, *, baseline=False, games=None,
+             model_name='Qwen3.5-4B') -> dict:
     from llmgo.training.chess_r1 import ANSWER_PARSER
     games = (10 if baseline else 20) if games is None else games
     if type(games) is not int or games not in (10, 20, 40) or (games == 10 and not baseline):
@@ -167,7 +168,7 @@ def protocol(opponent: dict, engine: str, seed: int = 0, *, baseline=False, game
         "game": "chess", "framework": "chess-r1", "answer_protocol":"chess-r1-boxed-san-v2", "answer_parser":ANSWER_PARSER,
         "enable_thinking": False,
         "games": games, "white": games//2, "black": games//2, "max_plies": MAX_GAME_PLIES, "fivefold_repetition": True, "max_tokens": 16384,
-        "model_name": "Qwen3.5-4B", "temperature": 1.0, "top_p": 0.95, "top_k": 20,
+        "model_name": model_name, "temperature": 1.0, "top_p": 0.95, "top_k": 20,
         "presence_penalty": 1.5, "repetition_penalty": 1.0, "seed": seed, "engine": engine,
         "opponent": opponent, "skill": opponent["skill"], "depth": opponent.get("depth"),
         "movetime_sec": opponent.get("movetime_sec"), "nodes": opponent.get("nodes"),
@@ -177,7 +178,7 @@ def protocol(opponent: dict, engine: str, seed: int = 0, *, baseline=False, game
     return result
 
 
-def validate_protocol(p: dict, *, baseline=False) -> None:
+def validate_protocol(p: dict, *, baseline=False, model_name='Qwen3.5-4B') -> None:
     games = p.get("games")
     if type(games) is not int or games not in ((10,20,40) if baseline else (20,40)):
         raise ValueError("Unsupported validation batch size")
@@ -189,7 +190,8 @@ def validate_protocol(p: dict, *, baseline=False) -> None:
             raise ValueError(f"Official RSI protocol requires {key}={value!r}")
     # Candidate settings are editable. These external resource ceilings are not.
     from .ladder import opponent
-    expected = protocol(opponent(p["opponent"]["level"]), p["engine"], baseline=baseline, games=games)
+    expected = protocol(opponent(p["opponent"]["level"]), p["engine"], baseline=baseline, games=games,
+                        model_name=model_name)
     if p != expected:
         raise ValueError("Official evaluation protocol or opponent was changed")
 

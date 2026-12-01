@@ -177,7 +177,8 @@ class Controller:
                 spec=opponent(selected)
                 short_baseline=role=='baseline' and self.state.get('baseline_games_per_level',20)==10
                 games=self.state.get('baseline_games_per_level',VALIDATION_GAMES) if role=='baseline' else VALIDATION_GAMES
-                batch_protocol=protocol(spec,self.site['engine'],baseline=short_baseline,games=games)
+                batch_protocol=protocol(spec,self.site['engine'],baseline=short_baseline,games=games,
+                                        model_name=self.site.get('student_model_name','Qwen3.5-4B'))
                 actual_engine=self.engine_probe(self.site['engine'],spec)
                 pin={k:v for k,v in actual_engine.items() if k!='spec'}
                 if self.state.get('engine_pin') is not None and self.state['engine_pin']!=pin:
@@ -507,7 +508,7 @@ class Controller:
             if recipe.get("enable_thinking") is not False or recipe.get("answer_protocol") != "chess-r1-boxed-san-v2":
                 raise ValueError("Phase 1 requires non-thinking boxed SAN training")
             if recipe.get("model_path", self.site["base_model"]) != self.site["base_model"]:
-                raise ValueError("Phase 1 freezes the initial Qwen3.5-4B checkpoint")
+                raise ValueError(f"Phase 1 freezes the initial {self.site.get('student_model_name','Qwen3.5-4B')} checkpoint: {self.site['base_model']}")
 
     def _evaluate_next(self, candidate, plan, role):
         schedule = [(t,l) for t in plan["tracks"] for l in plan["levels"]]
@@ -864,11 +865,11 @@ class Controller:
                         f"完整实验、评测和逐步棋局证据在 {self.root}。先逐手检查输棋：打开每盘 raw_events 所指的 events.jsonl，"
                         "按 ply 还原双方走法、FEN、模型提示与原始回答、解析结果、随机后备和败因；不能只看胜负摘要。"
                         "Phase 1 默认训练使用固定的 Chess-R1 非思考 FEN、合法 SAN、boxed SAN prompt 与原生 verl GRPO。"
-                        "完整提示和数据、Qwen3.5-4B、Searchless Chess 270M 身份见 docs/phase1-rl-scope.md。"
+                        f"完整提示和数据、{Path(self.site['base_model']).name}、Searchless Chess 270M 身份见 docs/phase1-rl-scope.md。"
                         "禁止任何 SFT。可在研究副本中改进 RL 算法、reward、采样和课程；"
                         "不可修改 prompt 或答案协议，不可新增 harness.py，skills.json 必须保持空数组。"
                         "正式裁判、历史回执和冻结评测源码不可改。"
-                        "初始Qwen3.5-4B checkpoint固定，可继续本研究派生checkpoint。本研究没有预选训练集，只能从提供的Lichess训练池自行选样；不读取其他研究的数据子集或选样结果。实验配方train_file必须填写自己的选样产物。"
+                        f"初始checkpoint固定为 {self.site['base_model']}，可继续本研究派生checkpoint。本研究没有预选训练集，只能从提供的Lichess训练池自行选样；不读取其他研究的数据子集或选样结果。实验配方train_file必须填写自己的选样产物。"
                         "完整池位于 assets/datasets/lichess/20261103/boxed-nonthinking-v2，先检查verification.json。详见docs/lichess-data.md。"
                         "允许修改超参和reward等；无需random seed或算力预算比较。每轮交付选样程序/查询、ID清单、分类统计、基于败局的选样假设；后续可沿用本研究的选择并记录依据。"
                         "用户要求先围绕L2失败模式提交并执行RL训练，不以先做L2.5诊断代替首个训练方案；训练策略自主选择。"

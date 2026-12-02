@@ -55,3 +55,14 @@ must be new; existing studies and their student checkpoint lineage are unchanged
 The Meta-Agent, full game feedback, training resources and evaluation protocol
 remain those of the selected site profile. Switching students requires a new
 study, rather than changing a running campaign's initial checkpoint.
+
+## DeepSeek non-thinking final tests
+
+The final-test API client sends both `thinking: {"type":"disabled"}` and
+`reasoning_effort: "none"`. The current OpenAI-compatible provider can return
+reasoning when only `thinking` is supplied. Live chess-prompt probes on
+2026-12-03 confirmed that `reasoning_effort: "none"` returns zero reasoning
+tokens. Evaluations still reject nonempty reasoning; it is never silently
+discarded to make a thinking opponent count as non-thinking. New runs record
+these request parameters in `final-test/protocol.json`. Existing frozen runs
+keep their source and original evidence; retries use a new run directory.

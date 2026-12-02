@@ -53,6 +53,7 @@ def test_real_post_redirect_preserves_body_and_request_identity(credentials, mon
     assert received[0][1:] == received[1][1:]
     body = json.loads(received[1][1])
     assert body['thinking'] == {'type':'disabled'} and body['max_tokens'] == 16384
+    assert body['reasoning_effort'] == 'none'
 
 
 def test_308_without_location_retries_same_post_without_a_deadline(credentials, monkeypatch):

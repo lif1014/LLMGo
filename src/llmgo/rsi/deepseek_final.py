@@ -188,6 +188,7 @@ def run(model, candidate, output, *, inference_python=None, games=10, parallel_g
                'skills_path': str(skills) if skills.is_file() else None}
     protocol = {'role': 'held_out_final_test',
         'opponent': {**OPPONENT,**opponent_identity()}, 'student_protocol': PROTOCOL,
+        'opponent_thinking_parameters': {'thinking': {'type': 'disabled'}, 'reasoning_effort': 'none'},
         'answer_parser':ANSWER_PARSER, 'opponent_answer_parser':ANSWER_PARSER, 'games': games,
         'white': games//2, 'black': games//2, 'seed_pairs': [417000+i for i in range(games//2)],
         'parallel_games': concurrency,

@@ -44,7 +44,10 @@ def opponent_identity():
 def request(messages, request_id, timeout=None, max_tokens=16384):
     key = Path(os.environ.get('DEEPSEEK_KEY_FILE', str(DEFAULT_KEY))).read_text().strip()
     identity = opponent_identity()
+    # The OpenAI-compatible provider routes reasoning through reasoning_effort;
+    # thinking.type alone can still return a thinking completion.
     body = {'model': identity['model'], 'thinking': {'type': 'disabled'},
+            'reasoning_effort': 'none',
             'messages': messages, 'temperature': 1, 'top_p': .95,
             'max_tokens': max_tokens, 'stream': False}
     req = urllib.request.Request(identity['base_url']+'/chat/completions',

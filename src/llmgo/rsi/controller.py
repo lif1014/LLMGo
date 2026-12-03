@@ -865,7 +865,7 @@ class Controller:
                         f"完整实验、评测和逐步棋局证据在 {self.root}。先逐手检查输棋：打开每盘 raw_events 所指的 events.jsonl，"
                         "按 ply 还原双方走法、FEN、模型提示与原始回答、解析结果、随机后备和败因；不能只看胜负摘要。"
                         "Phase 1 默认训练使用固定的 Chess-R1 非思考 FEN、合法 SAN、boxed SAN prompt 与原生 verl GRPO。"
-                        f"完整提示和数据、{Path(self.site['base_model']).name}、Searchless Chess 270M 身份见 docs/phase1-rl-scope.md。"
+                        f"完整提示和数据、{Path(self.site['base_model']).name}、reward 配方见 docs/phase1-rl-scope.md。"
                         "禁止任何 SFT。可在研究副本中改进 RL 算法、reward、采样和课程；"
                         "不可修改 prompt 或答案协议，不可新增 harness.py，skills.json 必须保持空数组。"
                         "正式裁判、历史回执和冻结评测源码不可改。"
@@ -876,7 +876,7 @@ class Controller:
                         "context.research_evidence直接提供已核验的正式metrics、完整逐手时间线和固定分析Python。先读该索引与OPERATOR_GUIDANCE.md（若存在），不要猜路径、解压JSONL或安装依赖。"
                         "正式metrics是分数唯一来源；评测协议不可修改，禁止把对局截为4步，展示截取不用于长度统计。"
                         "L2/L3 后续基线和验证每档40局、白黑各20局，共80局共享队列；验证只启用1张卡与1个vLLM副本，max_num_seqs=80。五次重复局面自动和棋，棋步上限300半步（150回合）。旧规则与旧局数的结果保留，不混为相同协议。默认每5个optimizer step保存完整checkpoint并验证，验证后你决定continue、replan或finish；读取rsi-training-review技能。"
-                        "保留全部中间checkpoint、原始得分与observed-best曲线；不把观测最优包络当作实际能力单调增长。DeepSeek non-thinking只留给用户做最终测试。每任务最多8 GPU，默认HIGH，同时最多一个HIGH任务。"
+                        f"保留全部中间checkpoint、原始得分与observed-best曲线；不把观测最优包络当作实际能力单调增长。DeepSeek non-thinking只留给用户做最终测试。每任务最多8 GPU，使用{self.site.get('resource_pool','model-autosft')}/{self.site.get('priority','HIGH')}；HIGH仅在该优先级被配置时适用单活动槽限制。"
                         "按 docs/grpo-pipeline.md 的 recipe 与输出目录提交，训练和评测的 logs、JSON 与逐步棋谱全部写到远端项目 var/runs。"
                         "完成 proposal.json 与必要验证后调用 finish_research.py 交接；确有障碍时返回 needs_input。"
                         f"操作员恢复版本：{self.state.get('meta_request_revision', 0)}。")

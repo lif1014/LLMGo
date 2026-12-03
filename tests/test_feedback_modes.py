@@ -154,7 +154,7 @@ def test_clean_prepare_exposes_train_only_and_keeps_legacy_default(tmp_path):
     legacy=tmp_path/'legacy';prepare(repo,legacy,site)
     assert not (legacy/'assets/datasets/chess-r1').exists()
     assert read_json(legacy/'clean-start.json')['data_policy']['preselected_training_data'] is False
-    assert 'Student training uses model-autosft/HIGH' in (legacy/'README.md').read_text()
+    assert 'Student training uses model-autosft/NORMAL' in (legacy/'README.md').read_text()
     auth=tmp_path/'provider.toml';auth.write_text('model="deepseek-v4.1-flash"\n')
     profile={**base,'feedback_mode':'win_rates_only','dataset_access':'full_and_preselected',
         'codex_home':str(tmp_path/'fresh-api-home'),'meta_config_source':str(auth)}

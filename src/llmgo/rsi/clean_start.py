@@ -15,8 +15,10 @@ def prepare_assets(repo,target,site):
     student_link=target/'assets/models'/student.name
     student_link.parent.mkdir(parents=True,exist_ok=True)
     student_link.symlink_to(student,target_is_directory=True)
-    for relative in ('assets/models/searchless-270M',
-                     'assets/engines','assets/vendor/Chess-R1-830c0597'):
+    from .solution_ablation import enabled
+    reward_assets = () if enabled(site) else ('assets/models/searchless-270M',
+                                             'assets/vendor/Chess-R1-830c0597')
+    for relative in ('assets/engines', *reward_assets):
         link=target/relative;link.parent.mkdir(parents=True,exist_ok=True)
         link.symlink_to(repo/relative,target_is_directory=True)
     if site.get('meta_model_path'):
@@ -122,6 +124,8 @@ def prepare(repo,target,site_path,*,student=None):
         site['runtime_root']=str(repo/'var/runtime'/('study-'+digest(str(target.resolve()))[:12]))
     recipe=read_json(target/'configs/grpo/default.json')
     recipe['model_path']=site['base_model']
+    from .solution_ablation import configure_recipe, prepare_instructions
+    configure_recipe(recipe,site)
     atomic_json(target/'configs/grpo/default.json',recipe)
     atomic_json(target/'configs/rsi/site.research.json',site)
     atomic_json(target/'configs/rsi/site.qwen-meta.json',site)
@@ -148,7 +152,7 @@ Every5 GRPO steps save the full optimizer/RNG/dataloader checkpoint, export and 
 40 games each. Decide continue/replan/finish only after the complete results.
 Referee:300 plies, fivefold repetition and current standard draw rules; no inference request deadline.
 Final DeepSeek non-thinking games remain outside development selection.
-Student training uses model-autosft/HIGH (one active or uncertain HIGH job).
+Student training uses {site.get('resource_pool','model-autosft')}/{site.get('priority','HIGH')}.
 Meta inference and standalone validation use model-autosft/NORMAL; Meta may also use
 model-new, model-claw-tool or model-codeagent2/PREEMPTABLE. The inference card is only for Meta. The framework selects available cards; never submit Meta cards yourself.
 All artifacts stay in this study's campaign/workspace/run paths. Do not read other studies.
@@ -168,6 +172,7 @@ All artifacts stay in this study's campaign/workspace/run paths. Do not read oth
                 path.write_text(path.read_text().replace('Qwen3.5-4B',student_name))
         for path in (target/'README.md',target/'AGENTS.md'):
             path.write_text(path.read_text().replace('Qwen3.5-4B',student_name))
+    prepare_instructions(target,site)
     prepare_api_home(site)
     # Keep artifact locations compatible with the existing dashboard and Executor.
     # This is routing, not a read-isolation boundary.

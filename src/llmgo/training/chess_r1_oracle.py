@@ -115,19 +115,25 @@ class Oracle:
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--upstream', type=Path, required=True)
-    p.add_argument('--checkpoint', type=Path, required=True)
+    p.add_argument('--upstream', type=Path)
+    p.add_argument('--checkpoint', type=Path)
+    p.add_argument('--reward-mode', choices=('dense_q', 'solution_match'), default='dense_q')
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--port', type=int, default=0)
     a = p.parse_args()
     started = time.time()
     a.output.mkdir(parents=True, exist_ok=True)
-    oracle = Oracle(a.upstream, a.checkpoint, a.output/'cache')
-    fen = oracle.chess.STARTING_FEN
+    if a.reward_mode == 'solution_match':
+        from llmgo.training.chess_r1_solution import SolutionOracle
+        oracle = SolutionOracle()
+    else:
+        if a.upstream is None or a.checkpoint is None:
+            p.error('dense_q requires --upstream and --checkpoint')
+        oracle = Oracle(a.upstream, a.checkpoint, a.output/'cache')
     with oracle.lock:
-        probe = oracle.values(fen)
+        probe = oracle.values(oracle.chess.STARTING_FEN) if a.reward_mode == 'dense_q' else {}
         language = oracle.english('This is a paragraph written in the English language. The purpose of this example is to check that the language detection model can correctly identify English text. I will carefully explain how the pieces can move and what the opponent is likely to do next.')
-    if len(probe) != 20 or not language:
+    if (a.reward_mode == 'dense_q' and len(probe) != 20) or not language:
         raise RuntimeError('Oracle/language readiness check failed')
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
@@ -149,8 +155,11 @@ def main():
             pass
     server = http.server.ThreadingHTTPServer(('127.0.0.1', a.port), Handler)
     ready = {'url': f'http://127.0.0.1:{server.server_port}', 'status': 'ready',
-             'devices': ['cpu'], 'parameters': int(oracle.parameter_count), 'step': 6400000,
-             'use_ema_params': True, 'return_buckets': 128, 'opening_q': probe,
+             'devices': ['cpu'], 'parameters': int(oracle.parameter_count),
+             'reward_mode': a.reward_mode, 'chess_model_loaded': a.reward_mode == 'dense_q',
+             'step': 6400000 if a.reward_mode == 'dense_q' else None,
+             'use_ema_params': a.reward_mode == 'dense_q',
+             'return_buckets': 128 if a.reward_mode == 'dense_q' else None, 'opening_q': probe,
              'language_detector': 'spacy_fastlang2.1.0/FastText, original en>=0.9 threshold',
              'seconds': time.time()-started}
     (a.output/'ready.json').write_text(json.dumps(ready, indent=2)+'\n')

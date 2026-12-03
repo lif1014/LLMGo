@@ -80,23 +80,22 @@ def main():
         from llmgo.training.chess_r1_vocab import numerical_acceptance
         atomic(a.output/'vocabulary-gpu-acceptance.json', numerical_acceptance('cuda'))
         torch.cuda.empty_cache()
-    progress('starting_original_270m')
+    progress('starting_solution_reward' if r.get('reward_mode') == 'solution_match' else 'starting_original_270m')
     source = str(source_release/'src')
     oracle_env = dict(os.environ, CUDA_VISIBLE_DEVICES='', JAX_PLATFORMS='cpu', PYTHONPATH=source,
                       OMP_NUM_THREADS='8', XLA_PYTHON_CLIENT_PREALLOCATE='false')
     child = None
     log = (a.output/'oracle.log').open('a')
     try:
-        child = subprocess.Popen([r['teacher_python'], '-m', 'llmgo.training.chess_r1_oracle',
-                                  '--upstream', r['teacher_upstream'], '--checkpoint', r['teacher_checkpoint'],
-                                  '--output', str(a.output/'oracle')], env=oracle_env,
+        from llmgo.training.chess_r1_solution import oracle_command
+        child = subprocess.Popen(oracle_command(r, a.output), env=oracle_env,
                                  stdout=log, stderr=subprocess.STDOUT)
         deadline = time.monotonic()+360
         while not (a.output/'oracle/ready.json').is_file():
             if child.poll() is not None:
-                raise RuntimeError('Original270M service failed; see own oracle.log')
+                raise RuntimeError('Reward service failed; see own oracle.log')
             if time.monotonic() > deadline:
-                raise TimeoutError('Original270M readiness timed out')
+                raise TimeoutError('Reward service readiness timed out')
             time.sleep(2)
         os.environ['CHESS_R1_ORACLE_URL'] = json.loads((a.output/'oracle/ready.json').read_text())['url']
         namespace = 'c1-'+uuid.uuid4().hex[:8]

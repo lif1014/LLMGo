@@ -32,7 +32,8 @@ def doctor(site, *, worker=False, platform=False, codex_auth=False):
         pool=Path(site['repo'])/'assets/datasets/lichess/20261103/boxed-nonthinking-v2'
         check("grpo_dataset", all((pool/name).is_file() for name in ('train.parquet','index.parquet','manifest.json','verification.json')),
               "Lichess training-only pool; Meta selects the experiment dataset")
-        check("reward_checkpoint", (Path(site["repo"])/"assets/models/searchless-270M/270M/6400000").is_dir(), "Searchless Chess 270M")
+        if site.get('reward_mode') != 'solution_match':
+            check("reward_checkpoint", (Path(site["repo"])/"assets/models/searchless-270M/270M/6400000").is_dir(), "Searchless Chess 270M")
         if importlib.util.find_spec("torch"):
             import torch
             check("gpu", torch.cuda.is_available(), f"{torch.cuda.device_count()} visible devices")

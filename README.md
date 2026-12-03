@@ -136,3 +136,5 @@ Meta 推理使用 model-autosft／NORMAL，或 model-new、model-claw-tool、mod
 
 Qwen3-8B 學生的新研究可使用 `configs/rsi/site.deepseek-qwen3-8b.json`，由 DeepSeek thinking Meta-Agent 讀取完整棋譜與敗局回饋。準備與啟動方式見 [Qwen3-8B 研究說明](docs/deepseek-qwen3-8b.md)。
 新研究亦可用 `scripts/prepare_research.py --student Qwen3.5-4B` 或 `--student Qwen3-8B` 選擇學生；不指定則沿用 site 設定。每個新研究固定其初始 checkpoint，詳見同一說明文件。
+
+資料集答案 reward ablation（保留格式／英文獎勵，全部 NORMAL）：[操作說明](docs/reward-ablation.md)。

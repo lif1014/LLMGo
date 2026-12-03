@@ -924,11 +924,11 @@ class Controller:
                             return result
                     else:
                         self._clear_recovery("prepare")
-                elif result["status"] == "waiting":
+                elif result["status"] in ("waiting", "submission_uncertain"):
                     time.sleep(min(60, poll_seconds or self.site.get("poll_seconds", 120)))
                 elif result["status"] == "research_paused":
                     if max_steps is None:
                         time.sleep(5)
-                elif result["status"] in ("submission_uncertain", "needs_input", 'completed'):
+                elif result["status"] in ("needs_input", 'completed'):
                     return result
             return {"status": "step_limit", "phase": self.state["phase"]}

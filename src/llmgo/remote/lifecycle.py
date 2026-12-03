@@ -14,7 +14,7 @@ from pathlib import Path
 
 from llmgo.rsi.contracts import atomic_json, digest, file_hash, identifier, inside, read_json, utc
 from llmgo.rsi.memory import MemoryStore, redact
-from .cctl import CctlExecutor, CctlCommandError, SubmissionUncertain, TERMINAL_FAILURE
+from .cctl import CctlExecutor, CctlCommandError, SubmissionNotSent, SubmissionUncertain, TERMINAL_FAILURE
 from .high_admission import AdmissionBusy
 
 FINAL = {"collected", "failed", "artifact_invalid"}
@@ -124,6 +124,9 @@ class JobExecutor:
             except SubmissionUncertain as exc:
                 self.memory.append("reconciliation_required", {"job_id": job["id"], "error": str(exc)})
                 report.update(status="submission_uncertain", summary="Submission uncertain; reconcile existing intent, never blindly resubmit")
+            except SubmissionNotSent as exc:
+                self.memory.append('submission_preflight_error', {'job_id': job['id'], 'error': str(exc)})
+                report.update(status='retrying', summary='CLI resource-pool lookup unavailable; no create sent; reconcile then retry')
             except (CctlCommandError, OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
                 # A failed observation is not a terminal task. Keep its existing
                 # intent/ID, back off, and poll the same handle next time.

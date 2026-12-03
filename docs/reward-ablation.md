@@ -57,3 +57,19 @@ bash "$CLEAN/scripts/start_rsi.sh" \
 
 The existing dashboard discovers the new campaign. Baseline games precede the
 first autonomous training proposal. No new fixed random seed is requested.
+
+## Submission transport recovery
+
+A cctl `lookup resource pool: ... stream error: ... INTERNAL_ERROR` is a CLI
+resource-lookup transport failure before task creation, not a model or reward
+failure. The Executor records `NOT_SUBMITTED`, waits the configured GPU polling
+interval (600 seconds here), reconciles matching own tasks, then retries only
+when the listing is complete and no task matches. Generic create-response
+failures remain `UNKNOWN`: reconcile/adopt an existing task, never blindly create
+a second one. The Controller stays alive during reconciliation. Existing task
+IDs, manifests, source snapshots, baseline results and Meta memory are retained.
+
+For the 2026-12-03 incident, the old UNKNOWN intent must first be audited against
+its recorded pre-create error and an empty matching-task listing. Recovery uses
+a separate copy of the patched control runtime with the original site profile;
+it does not modify frozen training/evaluation sources or repeat Meta research.

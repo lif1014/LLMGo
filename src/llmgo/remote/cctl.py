@@ -26,6 +26,26 @@ class CctlCommandError(RuntimeError):
     """A concise transport failure; raw command output stays in the executor log."""
 
 
+class SubmissionNotSent(CctlCommandError):
+    """The CLI's resource-pool lookup failed before its task-create request."""
+
+
+def pool_lookup_stream_error(stderr):
+    """Recognize only the observed structured CLI pre-create failure.
+
+    A generic create stream error can have an uncertain server-side result and
+    must never be treated as proof that submission did not happen.
+    """
+    try:
+        error = json.loads(stderr)['error']
+        message = error['message']
+        return (error.get('code') == 'internal_error'
+                and message.startswith('lookup resource pool:')
+                and 'stream error:' in message and 'INTERNAL_ERROR' in message)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def _task_id(task):
     """v2 list entries use name=tasks/ID; get/create may also include id."""
     raw, name = task.get("id"), task.get("name")
@@ -74,7 +94,9 @@ class CctlExecutor:
             self.memory.append("command", {"argv": command, "operation_id": operation_id, "returncode": result.returncode,
                 "stdout": result.stdout, "stderr": result.stderr, "seconds": time.monotonic()-started})
         if result.returncode:
-            raise CctlCommandError(f"{cctl_failure_detail(result,environment)}; see executor journal")
+            error_type = (SubmissionNotSent if args[:2] == ['job', 'create']
+                          and pool_lookup_stream_error(result.stderr) else CctlCommandError)
+            raise error_type(f"{cctl_failure_detail(result,environment)}; see executor journal")
         return json.loads(result.stdout) if json_output else result.stdout
 
     def request(self, manifest_path):
@@ -122,7 +144,12 @@ class CctlExecutor:
                 raise ValueError("Existing submission belongs to a different manifest")
             if intent.get("task_id"):
                 return intent
-            return self.reconcile(intent_path)
+            if intent.get('status') != 'NOT_SUBMITTED':
+                return self.reconcile(intent_path)
+            # Even a proven pre-create failure is reconciled before retrying.
+            recovered = self.reconcile(intent_path, allow_empty=True)
+            if recovered is not None:
+                return recovered
         pool = self.site.get('resource_pool','model-new')
         priority = args[args.index('--priority')+1] if '--priority' in args else self.site.get('priority','PREEMPTABLE')
         validate_submission(pool,priority)
@@ -147,6 +174,11 @@ class CctlExecutor:
         try:
             task = self.command(args)
             task_id = _task_id(task)
+        except SubmissionNotSent as exc:
+            intent.update(status='NOT_SUBMITTED', error_phase='cli_resource_pool_lookup')
+            atomic_json(intent_path, intent)
+            self.memory.append('submission_not_sent', {'description': description, 'error': str(exc)})
+            raise
         except (RuntimeError, ValueError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
             intent["status"] = "UNKNOWN"
             atomic_json(intent_path, intent)
@@ -157,15 +189,25 @@ class CctlExecutor:
         self.memory.append("task_submitted", intent)
         return intent
 
-    def reconcile(self, intent_path):
+    def reconcile(self, intent_path, *, allow_empty=False):
         intent = read_json(intent_path)
         found = {}
         # Enumerate own tasks; no blind retry if listings are incomplete or ambiguous.
         for page in range(1, 101):
-            response = self.command(["job", "list", "--own", "--cluster", "beijing", "--project",
+            args = ["job", "list", "--own", "--cluster", "beijing", "--project",
                                      self.site["project"], "--pool", intent.get("resource_pool",self.site.get("resource_pool","model-new")),
-                                     "--page", str(page), "--limit", "100"])
+                                     "--page", str(page), "--limit", "100"]
+            # Exact manifest path is part of the submitted Worker entry. This
+            # avoids fetching every unrelated task detail in the account.
+            if intent.get('manifest'):
+                args += ['--entry', intent['manifest']]
+            response = self.command(args)
+            if isinstance(response, dict) and not {'tasks', 'items'}.intersection(response):
+                raise SubmissionUncertain('Missing task listing; retain intent, do not resubmit')
             rows = response if isinstance(response, list) else response.get("tasks", response.get("items", []))
+            if not isinstance(rows, list) or (not rows and isinstance(response, dict)
+                                             and response.get('total', 0) > (page-1)*100):
+                raise SubmissionUncertain('Incomplete task listing; retain intent, do not resubmit')
             for row in rows:
                 try:
                     task_id = _task_id(row)
@@ -186,6 +228,11 @@ class CctlExecutor:
                 break
         else:
             raise SubmissionUncertain("Task listing limit reached; retain intent, do not resubmit")
+        if not found and allow_empty:
+            self.memory.append('submission_absence_confirmed', {
+                'description': intent['description'], 'manifest': intent.get('manifest'),
+                'pages': page, 'scope': 'own project/pool tasks; manifest entry filter when supplied'})
+            return None
         if len(found) != 1:
             raise SubmissionUncertain(f"Found {len(found)} matching tasks. Retain intent; do not automatically resubmit.")
         task_id, task = next(iter(found.items()))
